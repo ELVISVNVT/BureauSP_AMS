@@ -411,12 +411,14 @@ mark{background:#fff2a8;color:inherit;border-radius:3px;padding:0 1px}
 .be-table col.c1{width:11mm}.be-table col.c2{width:auto}.be-table col.c3{width:20mm}.be-table col.c4{width:43mm}
 .be-table td.n{text-align:center}
 .be-table td.center{text-align:center}
-.be-table tr.total td{font-weight:bold;background:#fafafa}
-.be-page-be .be-foot{justify-content:flex-end;padding-top:4mm;padding-bottom:10mm}
+.be-table tr.total td{font-weight:bold;background:#ececec;border-top:1px solid #333}.be-table tr.total td.be-total-label{text-align:right}
+.be-page-be .be-last-zone{margin-top:auto;display:flex;flex-direction:column}
+.be-page-be .be-last-zone .be-foot{margin-top:0}
+.be-page-be .be-foot{justify-content:flex-end;margin-top:auto;padding-top:2mm;padding-bottom:0}
 .be-page-be .be-sign{width:82mm;text-align:right;display:flex;flex-direction:column;align-items:flex-end;font-family:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif}
 .be-page-be .be-date{margin-top:0;font-size:13pt;font-weight:bold}
 .be-page-be .be-fn{margin-top:2mm;font-size:13pt;font-style:italic;font-weight:700;letter-spacing:.2px}
-.be-page-be .be-name{margin-top:24mm;font-size:14pt;font-weight:700}
+.be-page-be .be-name{margin-top:12mm;font-size:14pt;font-weight:700}
 .be-arret{margin-top:2.5mm;text-align:right;font-size:10.4pt;line-height:1.35}
 .be-sous-titres{margin-top:1.2mm;padding-left:6mm;line-height:1.4}
 .be-sous-titre{font-size:9.4pt}
@@ -12525,7 +12527,38 @@ function ouvrirFormBE(courrierId,beId,draftOverride){
     titre:be?'Modifier le bordereau d’envoi':'Nouveau bordereau d’envoi',
     sous:be?`Bordereau ${numeroOfficielDe(be.numero, anneeDocument(be))} — rattaché ${be.courrierId?'au courrier départ correspondant':'librement'}`:'Le bordereau reprend le modèle officiel de l’inspection (A4).',
     large:true,
-    corps:`<div class="form-grid">
+    corps:`<div class="form-section">DÉTAIL DES PIÈCES TRANSMISES</div>
+    <div class="be-fill-toolbar" style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 10px">
+      <button type="button" class="btn btn-sm" data-action="beSaisieManuelle">✍️ Saisie à la main</button>
+      <button type="button" class="btn btn-sm" data-action="beOuvrirCreerListe">➕ Créer une liste</button>
+      <button type="button" class="btn btn-sm" data-action="beImporterListe">📂 Importer une liste</button>
+      <button type="button" class="btn btn-sm" data-action="beImporterDossier">📁 Importer un dossier</button>
+      <button type="button" class="btn btn-sm" data-action="beImporterExcel">📊 Importer Excel</button>
+      <button type="button" class="btn btn-sm" data-action="beImporterWord">📄 Importer Word</button>
+      <input type="file" id="beFileListe" accept=".txt,.csv,.tsv,.json" style="display:none" onchange="chargerListeBEFichier(this)">
+      <input type="file" id="beFileDossier" webkitdirectory multiple style="display:none" onchange="chargerDossierBEFichier(this)">
+      <input type="file" id="beFileExcel" accept=".xlsx,.xls,.csv" style="display:none" onchange="chargerExcelBEFichier(this)">
+      <input type="file" id="beFileWord" accept=".docx,.doc" style="display:none" onchange="chargerWordBEFichier(this)">
+      <span class="muted small" style="align-self:center">Choisissez une méthode ; les lignes ajoutées restent modifiables et supprimables ci-dessous.</span>
+    </div>
+    <div id="beBuilder" class="be-builder" style="display:none;border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 10px;background:#f8fafc">
+      <div class="small" style="font-weight:700;margin-bottom:8px">Créer la liste — ajoutez les lignes une par une</div>
+      <div class="form-grid" style="margin:0">
+        <div class="field"><label>Sous-titre / Désignation <span class="req">*</span></label><input type="text" id="beNewDesignation" placeholder="Ex. Dossiers A" onkeydown="if(event.key==='Enter'){event.preventDefault();beAjouterLigneListe();}"></div>
+        <div class="field"><label>Nombre</label><input type="number" id="beNewNombre" min="0" step="1" value="1"></div>
+        <div class="field full"><label>Observation (facultative — observation générale du bordereau)</label><input type="text" id="beNewObservation" placeholder="Ex. Pour toutes fins utiles"></div>
+      </div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="btn btn-sm btn-primary" data-action="beAjouterLigneListe">➕ Ajouter cette ligne au tableau</button>
+        <button type="button" class="btn btn-sm" data-action="beFermerCreerListe">Fermer</button>
+      </div>
+    </div>
+    <div id="beLines"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:10px;flex-wrap:wrap">
+      <button type="button" class="btn btn-sm" data-action="ajouterLigneBE">${I.plus} Ajouter une ligne</button>
+      <span class="muted small">Total : <strong id="beTotal">0</strong> pièce(s)</span>
+    </div>
+    <div class="form-grid">
       <div class="field"><label>Numéro du bordereau <span class="req">*</span></label><div class="numero-officiel-group"><span class="num-prefix">N°</span><input class="num-seq" id="beNumeroSeq" type="text" inputmode="numeric" value="${esc(seqSaisie(draft.numero))}" oninput="majNumeroBESeq(this)" onblur="majNumeroBESeq(this,true)" required><span class="num-suffix">/ ${esc(anneeDeNumero(draft.numero)||anneeNumerotation())} / IEPP-AMS</span></div><input type="hidden" id="beNumero" value="${esc(numeroOfficielDe(draft.numero))}"><span class="hint">${c?'Bordereau lié : même numéro que le courrier départ sélectionné.':'Numéro auto : plus grand numéro départ de l’année + 1, modifiable mais contrôlé.'}</span></div>
       <div class="field"><label>Date du bordereau <span class="req">*</span></label><input type="date" id="beDate" value="${esc(draft.date)}" oninput="majDraftBE('date',this.value)"></div>
       <div class="field full"><label>Courriers rattachés à ce bordereau</label><div id="beCourriersBox">${courriersBEHtml(draft)}</div><div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:7px"><select id="be-courrier-select" style="flex:1;min-width:210px"><option value="">— Choisir un courrier départ —</option>${optionsCourriersBE(draft.courrierIds)}</select><button type="button" class="btn btn-sm btn-primary" data-action="ajouterCourrierBordereau">➕ Ajouter un courrier à ce bordereau</button><button type="button" class="btn btn-sm" data-action="nouveauCourrierBordereau">➕ Créer un nouveau courrier</button></div><span class="hint">Plusieurs courriers peuvent porter le même numéro de bordereau.</span></div>
@@ -12545,12 +12578,6 @@ function ouvrirFormBE(courrierId,beId,draftOverride){
     <div class="form-section">AGENTS DEMANDEURS (NON IMPRIMÉS SUR LE BORDEREAU)</div>
     <div id="beDemandeursBox" style="font-size:12px">${demandeursBEHtml(draft.demandeurs)}</div>
     <div class="hint" style="margin-top:4px">Le bordereau A4 ne porte aucune mention des agents. Il est déposé automatiquement dans le dossier personnel de chaque agent sélectionné.</div>
-    <div class="form-section">DÉTAIL DES PIÈCES TRANSMISES</div>
-    <div id="beLines"></div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:10px;flex-wrap:wrap">
-      <button type="button" class="btn btn-sm" data-action="ajouterLigneBE">${I.plus} Ajouter une ligne</button>
-      <span class="muted small">Total : <strong id="beTotal">0</strong> pièce(s)</span>
-    </div>
     <div class="form-section">PIÈCES JOINTES</div>
     ${pjZoneHtml(bePjs,false)}
     <div class="field full" id="pjStaging"></div>
@@ -12649,6 +12676,496 @@ function changerSignataireBE(id){
   const f=document.getElementById('beSignFonction'), n=document.getElementById('beSignNom');
   if(f) f.value=sg.fonction; if(n) n.value=sg.nom;
 }
+/* ---------- Bordereau d'envoi : 4 modes de remplissage + imports ---------- */
+function beNormImport(v){
+  return String(v==null?'':v).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/\u00A0/g,' ').toLowerCase().replace(/\s+/g,' ').trim();
+}
+function beNombreImport(v, defaut=1){
+  if(v==null || String(v).trim()==='') return defaut;
+  if(typeof v==='number' && isFinite(v)) return Math.max(0,Math.round(v));
+  const s=String(v).replace(/\u00A0/g,' ').replace(/\s+/g,'').replace(',','.');
+  const m=s.match(/-?\d+(?:\.\d+)?/);
+  if(!m) return defaut;
+  const n=parseFloat(m[0]);
+  return isFinite(n)?Math.max(0,Math.round(n)):defaut;
+}
+function beSaisieManuelle(){
+  const zone=document.getElementById('beLines');
+  if(zone && zone.scrollIntoView) zone.scrollIntoView({behavior:'smooth',block:'center'});
+  const f=document.querySelector('#beLines textarea');
+  if(f) setTimeout(()=>f.focus(),180);
+  toast('Saisie à la main : modifiez directement les lignes du tableau.','ok',2200);
+}
+function beOuvrirCreerListe(){
+  const b=document.getElementById('beBuilder'); if(!b) return;
+  b.style.display='block';
+  const f=document.getElementById('beNewDesignation'); if(f) setTimeout(()=>f.focus(),60);
+  if(b.scrollIntoView) b.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function beFermerCreerListe(){
+  const b=document.getElementById('beBuilder'); if(b) b.style.display='none';
+}
+function beAjouterLignesAuDraftBE(nouvelles, observation){
+  if(!UI.beDraft) return;
+  if(!Array.isArray(UI.beDraft.lignes)) UI.beDraft.lignes=[];
+  const lignes=UI.beDraft.lignes;
+  if(lignes.length===1 && !String(lignes[0].designation||'').trim() && !((lignes[0].sousTitres||[]).length)) lignes.length=0;
+  (nouvelles||[]).forEach(l=>{
+    const d=String((l&&l.designation)||'').trim();
+    if(!d) return;
+    const obLigne=String((l&&(l.observations!=null?l.observations:(l.observation||'')))||'').trim();
+    lignes.push({designation:d, nombre:beNombreImport(l.nombre,1), observations:obLigne||'Pour toutes fins utiles', sousTitres:Array.isArray(l&&l.sousTitres)?l.sousTitres:[]});
+  });
+  if(observation && String(observation).trim()) UI.beDraft.observationUnique=String(observation).trim();
+  renderLignesBE();
+}
+function beAjouterLigneListe(){
+  const dEl=document.getElementById('beNewDesignation');
+  const nEl=document.getElementById('beNewNombre');
+  const oEl=document.getElementById('beNewObservation');
+  const d=(dEl&&dEl.value||'').trim();
+  if(!d){ toast('Indiquez le sous-titre ou la désignation de la ligne.','warn',3000); if(dEl) dEl.focus(); return; }
+  const n=beNombreImport(nEl&&nEl.value,1);
+  const obs=(oEl&&oEl.value||'').trim();
+  beAjouterLignesAuDraftBE([{designation:d,nombre:n}], obs);
+  if(dEl){ dEl.value=''; dEl.focus(); }
+  if(nEl) nEl.value='1';
+  if(oEl) oEl.value='';
+  toast('Ligne ajoutée au tableau.','ok',1800);
+}
+function beImporterListe(){ const inp=document.getElementById('beFileListe'); if(inp) inp.click(); }
+function beImporterDossier(){ const inp=document.getElementById('beFileDossier'); if(inp) inp.click(); }
+function beImporterExcel(){ const inp=document.getElementById('beFileExcel'); if(inp) inp.click(); }
+function beImporterWord(){ const inp=document.getElementById('beFileWord'); if(inp) inp.click(); }
+function beEstLigneTotalBE(designation){
+  const t=beNormImport(designation);
+  return /^(total|totaux|total general|total global|somme|sous-total)\b/.test(t) || /^total\b/.test(t);
+}
+function beParserDelimiteBE(texte, delim){
+  const rows=[]; let row=[], cell='', quote=false;
+  const t=String(texte||'').replace(/^\uFEFF/,'');
+  for(let i=0;i<t.length;i++){
+    const ch=t[i];
+    if(quote){
+      if(ch==='"'){
+        if(t[i+1]==='"'){ cell+='"'; i++; }
+        else quote=false;
+      } else cell+=ch;
+    } else if(ch==='"' && cell===''){ quote=true; }
+    else if(ch===delim){ row.push(cell); cell=''; }
+    else if(ch==='\n' || ch==='\r'){
+      if(ch==='\r' && t[i+1]==='\n') i++;
+      row.push(cell); cell='';
+      if(row.some(c=>String(c).trim()!=='')) rows.push(row);
+      row=[];
+    } else cell+=ch;
+  }
+  row.push(cell);
+  if(row.some(c=>String(c).trim()!=='')) rows.push(row);
+  return rows;
+}
+function beMatriceDepuisTexteBE(texte){
+  const t=String(texte||'').replace(/^\uFEFF/,'').trim();
+  if(!t) return {lignes:[],observation:''};
+  if(t.startsWith('[') || t.startsWith('{')){
+    try{
+      const data=JSON.parse(t);
+      const arr=Array.isArray(data)?data:(Array.isArray(data.lignes)?data.lignes:(Array.isArray(data.items)?data.items:[]));
+      const rows=[['Désignation','Nombre','Observation']];
+      arr.forEach(item=>{
+        if(Array.isArray(item)){ rows.push(item.map(v=>String(v==null?'':v))); }
+        else if(item && typeof item==='object'){
+          const d=item.designation ?? item.sousTitre ?? item.sous_titre ?? item.libelle ?? item.libellé ?? item.titre ?? item.nom ?? item.intitule ?? item.intitulé ?? '';
+          const nb=item.nombre ?? item.quantite ?? item.quantité ?? item.qte ?? item.nb ?? item.count ?? '';
+          const ob=item.observation ?? item.observations ?? item.remarque ?? '';
+          if(String(d).trim()) rows.push([String(d),String(nb),String(ob)]);
+        } else if(String(item).trim()){ rows.push([String(item),'1','']); }
+      });
+      return beMatriceVersLignesBE(rows);
+    }catch(e){ /* on retombe sur le texte ligne par ligne */ }
+  }
+  const lignes=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  let delim='';
+  for(const l of lignes.slice(0,5)){
+    if(l.includes('\t')){ delim='\t'; break; }
+    if(l.includes(';')){ delim=';'; break; }
+    if(l.includes('|')){ delim='|'; break; }
+    if(l.includes(',')){ delim=','; break; }
+  }
+  let rows;
+  if(delim) rows=beParserDelimiteBE(t, delim);
+  else {
+    rows=lignes.map(l=>{
+      const m=l.match(/^(.+?)\s*(?:[=:]|\s)\s*(\d{1,7})\s*$/);
+      if(m && m[1].trim()) return [m[1].trim(), m[2]];
+      return [l];
+    });
+  }
+  return beMatriceVersLignesBE(rows);
+}
+function beMatriceVersLignesBE(rows, options={}){
+  rows=(rows||[]).map(r=>(Array.isArray(r)?r:[r]).map(c=>String(c==null?'':c).trim())).filter(r=>r.some(c=>c!==''));
+  if(!rows.length) return {lignes:[],observation:''};
+  const maxCols=Math.max(...rows.map(r=>r.length));
+  for(const r of rows){ while(r.length<maxCols) r.push(''); }
+  const estNombreValeur=v=>/^[\d\s\u00A0.,+\-]+$/.test(String(v==null?'':v).trim());
+  const estMotEntete=n=>/^(n|no|n°|nº|num|numero|numeros|designation|designations|libelle|libelles|intitule|intitules|titre|titres|sous.?titre|sous.?titres|nom|noms|dossier|dossiers|objet|objets|piece|pieces|document|documents|description|descriptions|prestation|prestations|fourniture|fournitures|denomination|denominations|nombre|nombres|nbre|nb|quantite|quantites|qte|qtes|effectif|effectifs|observation|observations|remarque|remarques|mention|mentions|note|notes|commentaire|commentaires)$/.test(n);
+  const genreEnteteStrict=h=>{
+    const n=beNormImport(h); if(!n) return '';
+    if(!estMotEntete(n)){
+      const parts=n.split(/\s*\/\s*/).map(x=>x.trim()).filter(Boolean);
+      if(parts.length>1 && parts.every(estMotEntete)){
+        if(parts.some(p=>/^(sous.?titre|designation|libelle|intitule|titre|nom|dossier|objet|piece|document)/.test(p))) return 'des';
+      }
+      return '';
+    }
+    if(/^n\s*[°º]/.test(n) || /^(n°|nº|no|num|numeros?|n)$/.test(n)) return 'num';
+    if(/^sous.?titre/.test(n)) return 'sous';
+    if(/^(observations?|remarques?|mentions?|notes?|commentaires?)$/.test(n)) return 'obs';
+    if(/^(nombres?|nbre|nb|quantites?|qtes?|effectifs?)$/.test(n)) return 'nb';
+    if(/^(designations?|libelles?|intitules?|titres?|noms?|dossiers?|objets?|pieces?|documents?|descriptions?|prestations?|fournitures?|denominations?)$/.test(n)) return 'des';
+    return '';
+  };
+  const genreEnteteLarge=h=>{
+    const n=beNormImport(h); if(!n) return '';
+    if(/^(observ|remarque|mention|commentaire|note)/.test(n)) return 'obs';
+    if(/^(nombres?|nbre|\bnb\b|quantites?|qtes?|effectifs?)/.test(n)) return 'nb';
+    if(/^n\s*[°º]/.test(n) || /^(n°|nº|no\b|num(?:ero)?s?\b|rangs?\b|ordres?\b|#)/.test(n)) return 'num';
+    if(/^(designations?|libelles?|intitules?|titres?|sous.?titres?|noms?|dossiers?|objets?|pieces?|documents?|descriptions?|prestations?|fournitures?|denominations?)/.test(n)) return 'des';
+    return '';
+  };
+  // 1) Détecter une ligne d'en-tête (libellés courts et structurés, jamais une ligne de données numériques).
+  let headIdx=-1, bestScore=0;
+  for(let i=0;i<Math.min(rows.length,20);i++){
+    const r=rows[i];
+    if(r.some(v=>/^\d+(?:[.,]\d+)?$/.test(String(v||'').trim()))) continue;
+    const kinds=r.map(genreEnteteStrict);
+    const score=kinds.filter(Boolean).length;
+    const hasDes=kinds.includes('des')||kinds.includes('sous');
+    if(hasDes && score>=2 && score>bestScore){ bestScore=score; headIdx=i; }
+  }
+  const desCols=[], obsCols=[];
+  let colNb=-1, colNum=-1, start=0;
+  if(headIdx>=0){
+    const cols={num:[],des:[],sous:[],nb:[],obs:[]};
+    rows[headIdx].forEach((h,j)=>{
+      const g=genreEnteteLarge(h);
+      if(g==='num') cols.num.push(j);
+      else if(g==='nb') cols.nb.push(j);
+      else if(g==='obs') cols.obs.push(j);
+      else if(g==='sous') cols.sous.push(j);
+      else if(g==='des') cols.des.push(j);
+    });
+    start=headIdx+1;
+    const dataRows=rows.slice(start);
+    const classified=new Set([...cols.num,...cols.nb,...cols.obs,...cols.sous,...cols.des]);
+    // Toute colonne non reconnue mais contenant du texte est conservée comme désignation (on ne perd aucun nom).
+    for(let j=0;j<maxCols;j++){
+      if(classified.has(j)) continue;
+      const hasText=dataRows.some(r=>{ const v=String(r[j]||'').trim(); return v && !estNombreValeur(v); });
+      if(hasText) cols.des.push(j);
+    }
+    [...new Set([...cols.sous,...cols.des])].sort((a,b)=>a-b).forEach(j=>desCols.push(j));
+    if(!desCols.length){
+      for(let j=0;j<maxCols;j++){
+        if(cols.num.includes(j)||cols.nb.includes(j)||cols.obs.includes(j)) continue;
+        if(dataRows.some(r=>String(r[j]||'').trim())){ desCols.push(j); break; }
+      }
+    }
+    colNb=cols.nb.length?cols.nb[0]:-1;
+    colNum=cols.num.length?cols.num[0]:-1;
+    [...new Set(cols.obs)].sort((a,b)=>a-b).forEach(j=>obsCols.push(j));
+    if(colNb<0){
+      for(let j=maxCols-1;j>=0;j--){
+        if(j===colNum||desCols.includes(j)||obsCols.includes(j)) continue;
+        const vals=dataRows.map(r=>String(r[j]||'').trim()).filter(Boolean);
+        if(vals.length && vals.filter(estNombreValeur).length/vals.length>=0.6){ colNb=j; break; }
+      }
+    }
+  } else {
+    // 2) Sans en-tête : distinguer Numéro / Désignation / Nombre / Observation d'après les données.
+    const dataRows=rows;
+    const stats=[];
+    for(let j=0;j<maxCols;j++){
+      let non=0,num=0;
+      dataRows.forEach(r=>{ const v=String(r[j]||'').trim(); if(!v) return; non++; if(estNombreValeur(v)) num++; });
+      stats.push({non,num});
+    }
+    const textCols=[], numCols=[];
+    for(let j=0;j<maxCols;j++){
+      if(!stats[j].non) continue;
+      if(stats[j].num/stats[j].non>=0.6) numCols.push(j); else textCols.push(j);
+    }
+    const firstText=textCols.length?textCols[0]:-1;
+    if(numCols.length){
+      const apres=numCols.filter(j=>firstText>=0 && j>firstText);
+      if(apres.length) colNb=apres[apres.length-1];
+      else if(firstText<0) colNb=numCols[numCols.length-1];
+    }
+    if(colNb>=0){
+      // Un texte placé après la colonne Nombre est l'Observation ; les textes avant sont la Désignation.
+      textCols.filter(j=>j>colNb).forEach(j=>obsCols.push(j));
+    }
+    textCols.filter(j=>!obsCols.includes(j)).forEach(j=>desCols.push(j));
+    if(!desCols.length){
+      if(textCols.length) desCols.push(textCols[0]);
+      else if(maxCols) desCols.push(0);
+    }
+    if(numCols.length && firstText>0) colNum=numCols.find(j=>j<firstText);
+  }
+  const lignes=[]; let observation='';
+  for(let i=start;i<rows.length;i++){
+    const r=rows[i]; if(!r || !r.some(c=>String(c).trim()!=='')) continue;
+    if(headIdx>=0 && r.every((c,j)=>beNormImport(c)===beNormImport(rows[headIdx][j]))) continue;
+    let d=desCols.map(j=>String(r[j]||'').trim()).filter(Boolean).join(' — ');
+    if(!d){
+      // Filet de sécurité : ne jamais perdre le texte d'une ligne.
+      const j=r.findIndex((c,j)=>String(c||'').trim() && j!==colNb && !obsCols.includes(j) && !(colNum>=0 && j===colNum));
+      if(j>=0) d=String(r[j]).trim();
+    }
+    if(!d) continue;
+    if(beEstLigneTotalBE(d)) continue;
+    if(headIdx<0 && /^(designation|sous.?titre|libelle|intitule|nombre|nbre|quantite|qte|observation|observations)$/.test(beNormImport(d))) continue;
+    const nb=colNb>=0?beNombreImport(r[colNb],1):1;
+    const ob=obsCols.map(j=>String(r[j]||'').trim()).filter(Boolean).join(' — ');
+    if(ob && !observation) observation=ob;
+    lignes.push({designation:d, nombre:nb, observations:ob});
+  }
+  return {lignes,observation};
+}
+async function beLignesDepuisExcelBE(file){
+  const XLSX=await assurerXLSX();
+  const buf=await file.arrayBuffer();
+  let wb=null;
+  try{ wb=XLSX.read(buf,{type:'array',cellDates:true}); }
+  catch(e){
+    if(/\.csv$/i.test(String(file.name||''))) return beMatriceDepuisTexteBE(await file.text());
+    throw e;
+  }
+  let best=null;
+  for(const nom of (wb.SheetNames||[])){
+    const ws=wb.Sheets[nom]; if(!ws) continue;
+    let rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false,blankrows:false});
+    rows=(rows||[]).map(r=>(Array.isArray(r)?r:[r]).map(c=>String(c==null?'':c).trim())).filter(r=>r.some(c=>c!==''));
+    if(!rows.length) continue;
+    const res=beMatriceVersLignesBE(rows);
+    if(res.lignes.length && (!best || res.lignes.length>best.lignes.length)) best=res;
+  }
+  if(!best && /\.csv$/i.test(String(file.name||''))) return beMatriceDepuisTexteBE(await file.text());
+  return best||{lignes:[],observation:''};
+}
+function beSansExtensionBE(nom){
+  const base=String(nom||'').split(/[\\/]/).pop()||String(nom||'');
+  return base.replace(/\.[^.]+$/,'').replace(/_/g,' ').trim()||base;
+}
+function beHtmlTableauxVersMatricesBE(html){
+  try{
+    const doc=new DOMParser().parseFromString(String(html||''),'text/html');
+    return [...doc.querySelectorAll('table')].map(t=>[...t.querySelectorAll('tr')].map(tr=>[...tr.querySelectorAll('th,td')].map(td=>{
+      const ps=[...td.querySelectorAll('p')];
+      const txt=(ps.length?ps.map(p=>p.textContent).join(' '):td.textContent)||'';
+      return txt.replace(/\u00A0/g,' ').replace(/\s+/g,' ').trim();
+    })).filter(r=>r.some(Boolean))).filter(m=>m.length);
+  }catch(e){ return []; }
+}
+function beMatricesWordXmlBE(xml){
+  try{
+    const doc=new DOMParser().parseFromString(String(xml||''),'application/xml');
+    if(doc.querySelector('parsererror')) return [];
+    const tbls=[...doc.getElementsByTagNameNS('*','tbl')];
+    return tbls.map(tbl=>{
+      const trs=[...tbl.getElementsByTagNameNS('*','tr')].filter(tr=>{
+        let p=tr.parentNode;
+        while(p && p!==tbl){ if(String(p.localName||'').toLowerCase()==='tbl') return false; p=p.parentNode; }
+        return true;
+      });
+      return trs.map(tr=>{
+        const tcs=[...tr.children].filter(x=>String(x.localName||'').toLowerCase()==='tc');
+        return tcs.map(tc=>{
+          const ps=[...tc.getElementsByTagNameNS('*','p')];
+          const txt=ps.length?ps.map(p=>[...p.getElementsByTagNameNS('*','t')].map(t=>t.textContent||'').join('')).join(' '):[...tc.getElementsByTagNameNS('*','t')].map(t=>t.textContent||'').join('');
+          return txt.replace(/\u00A0/g,' ').replace(/\s+/g,' ').trim();
+        });
+      }).filter(r=>r.some(Boolean));
+    }).filter(m=>m.length && m.some(r=>r.some(c=>c)));
+  }catch(e){ return []; }
+}
+async function beMatricesDepuisWordBE(arrayBuffer,nom){
+  // 1) OOXML (.docx, ou .doc renommé en réalité .docx) : lecture directe de word/document.xml
+  try{
+    const JSZip=await assurerJSZip();
+    const zip=await JSZip.loadAsync(arrayBuffer);
+    const f=zip.file('word/document.xml');
+    if(f){ const m=beMatricesWordXmlBE(await f.async('string')); if(m.length) return m; }
+  }catch(e){}
+  // 2) repli mammoth (docx)
+  if(/\.docx$/i.test(String(nom||''))){
+    try{
+      const mammoth=await assurerMammoth();
+      const r=await mammoth.convertToHtml({arrayBuffer});
+      return beHtmlTableauxVersMatricesBE(r.value||'');
+    }catch(e){}
+  }
+  return [];
+}
+function beLignesDepuisMatricesWordBE(matrices){
+  const lignes=[]; let observation='';
+  (matrices||[]).forEach(m=>{
+    const res=beMatriceVersLignesBE(m);
+    if(res && res.lignes && res.lignes.length){
+      lignes.push(...res.lignes);
+      if(!observation && res.observation) observation=res.observation;
+    }
+  });
+  return {lignes,observation};
+}
+function beLignesDepuisTexteWordLegacyBE(txt){
+  const lines=String(txt||'').replace(/\u00A0/g,' ').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+  if(!lines.length) return [];
+  const rows=[];
+  lines.forEach(l=>{
+    let cells=null;
+    if(l.includes('\t')) cells=l.split('\t').map(x=>x.trim());
+    else if(/\s{2,}/.test(l)) cells=l.split(/\s{2,}/).map(x=>x.trim());
+    if(cells && cells.length>=2 && cells.some(Boolean)) rows.push(cells);
+  });
+  if(rows.length){ const r=beMatriceVersLignesBE(rows); if(r.lignes.length) return r.lignes; }
+  const out=[]; let pending=[];
+  for(const l of lines){
+    if(/^\d+(?:[.,]\d+)?$/.test(l)){
+      if(pending.length){ out.push({designation:pending.join(' ').trim(),nombre:beNombreImport(l,1)}); pending=[]; }
+    } else if(beEstLigneTotalBE(l)){ pending=[]; }
+    else pending.push(l);
+  }
+  if(out.length) return out;
+  return lines.map(l=>({designation:l,nombre:1}));
+}
+async function beLignesDepuisWordBE(file){
+  const nom=String(file&&file.name||'');
+  const buf=await file.arrayBuffer();
+  let mats=await beMatricesDepuisWordBE(buf,nom);
+  if(!mats.length && !/\.docx$/i.test(nom)){
+    let txt=''; try{
+      const utf=new TextDecoder('utf-8').decode(buf), cp=new TextDecoder('windows-1252').decode(buf);
+      const remplacement=(utf.match(/\uFFFD/g)||[]).length;
+      txt=(/charset\s*=\s*["']?(?:windows-1252|iso-8859-1)/i.test(cp)||remplacement>2)?cp:utf;
+    }catch(e){}
+    if(/<table[\s>]/i.test(txt)){
+      const hm=beHtmlTableauxVersMatricesBE(txt);
+      if(hm.length) mats=hm;
+    }
+    if(!mats.length && /<(?:w:)?tbl[\s>]/i.test(txt)){
+      const xm=beMatricesWordXmlBE(txt);
+      if(xm.length) mats=xm;
+    }
+  }
+  if(mats.length){
+    const res=beLignesDepuisMatricesWordBE(mats);
+    if(res.lignes.length) return res;
+  }
+  if(!/\.docx$/i.test(nom)){
+    const legacy=texteDocLegacy(buf);
+    const lignes=beLignesDepuisTexteWordLegacyBE(legacy);
+    if(lignes.length) return {lignes,observation:''};
+  }
+  throw new Error('Aucun tableau exploitable dans ce document Word'+(/\.doc$/i.test(nom)?' (.doc binaire : enregistrez-le en .docx pour une extraction fiable des tableaux)':'')+'.');
+}
+function beCheminRelatifDossierBE(f){
+  const rel=String((f&&f.webkitRelativePath)||'').replace(/\\/g,'/');
+  if(!rel) return [String((f&&f.name)||'')];
+  const parts=rel.split('/').filter(Boolean);
+  if(parts.length) parts.shift();
+  return parts.length?parts:[String((f&&f.name)||'')];
+}
+function beFichierSystemeBE(nom){
+  const b=String(nom||'').split(/[\\/]/).pop();
+  return !b || b==='.' || b==='..' || /^(?:thumbs\.db|desktop\.ini|\.ds_store)$/i.test(b) || b.startsWith('~$') || b.startsWith('.');
+}
+async function beLignesDepuisDossierBE(fileList){
+  const files=[...fileList].filter(f=>f && !beFichierSystemeBE(f.name));
+  if(!files.length) throw new Error('Dossier vide ou sans fichier exploitable.');
+  const candidats=files.filter(f=>/\.(xlsx|xls|csv|docx|doc)$/i.test(String(f.name||'')));
+  const lignes=[]; let observation='';
+  for(const f of candidats){
+    try{
+      let res;
+      if(/\.(docx|doc)$/i.test(f.name)) res=await beLignesDepuisWordBE(f);
+      else if(/\.(xlsx|xls)$/i.test(f.name)) res=await beLignesDepuisExcelBE(f);
+      else {
+        res=beMatriceDepuisTexteBE(await f.text());
+        if(!res || !res.lignes.length) res=await beLignesDepuisExcelBE(f);
+      }
+      if(res && res.lignes && res.lignes.length){
+        lignes.push(...res.lignes);
+        if(!observation && res.observation) observation=res.observation;
+      }
+    }catch(e){}
+  }
+  if(lignes.length) return {lignes,observation};
+  const map=new Map(); const rootFiles=[];
+  files.forEach(f=>{
+    const parts=beCheminRelatifDossierBE(f);
+    if(parts.length>=2){
+      const key=parts[0];
+      map.set(key,(map.get(key)||0)+1);
+    } else rootFiles.push(f);
+  });
+  const out=[];
+  [...map.entries()].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'fr')).forEach(([nom,n])=>out.push({designation:nom,nombre:n}));
+  rootFiles.sort((a,b)=>String(a.name).localeCompare(String(b.name),'fr')).forEach(f=>out.push({designation:beSansExtensionBE(f.name),nombre:1}));
+  if(!out.length) throw new Error('Aucun fichier exploitable dans ce dossier.');
+  return {lignes:out,observation:''};
+}
+async function chargerListeBEFichier(inp){
+  const file=inp && inp.files && inp.files[0]; if(!file) return;
+  try{
+    let res;
+    if(/\.(xlsx|xls)$/i.test(String(file.name||''))) res=await beLignesDepuisExcelBE(file);
+    else res=beMatriceDepuisTexteBE(await file.text());
+    if(!res || !res.lignes.length) throw new Error('Aucune ligne exploitable dans ce fichier.');
+    beAjouterLignesAuDraftBE(res.lignes, res.observation);
+    toast(res.lignes.length+' ligne(s) importée(s) depuis « '+file.name+' ».','ok',4200);
+  }catch(e){ toast('Import de la liste impossible : '+((e&&e.message)||e),'err',7000); }
+  finally{ inp.value=''; }
+}
+async function chargerExcelBEFichier(inp){
+  const file=inp && inp.files && inp.files[0]; if(!file) return;
+  try{
+    let res;
+    if(/\.csv$/i.test(String(file.name||''))){
+      const texte=await file.text();
+      res=beMatriceDepuisTexteBE(texte);
+      // si le CSV n'a pas donné de lignes, on tente le lecteur tableur
+      if(!res || !res.lignes.length) res=await beLignesDepuisExcelBE(file);
+    } else res=await beLignesDepuisExcelBE(file);
+    if(!res || !res.lignes.length) throw new Error('Aucune ligne exploitable dans ce tableau.');
+    beAjouterLignesAuDraftBE(res.lignes, res.observation);
+    toast(res.lignes.length+' ligne(s) importée(s) depuis « '+file.name+' ».','ok',4200);
+  }catch(e){ toast('Import du tableau Excel impossible : '+((e&&e.message)||e),'err',7000); }
+  finally{ inp.value=''; }
+}
+async function chargerWordBEFichier(inp){
+  const file=inp && inp.files && inp.files[0]; if(!file) return;
+  try{
+    const res=await beLignesDepuisWordBE(file);
+    if(!res || !res.lignes.length) throw new Error('Aucune ligne exploitable dans ce document Word.');
+    beAjouterLignesAuDraftBE(res.lignes,res.observation);
+    toast(res.lignes.length+' ligne(s) importée(s) depuis « '+file.name+' ».','ok',4200);
+  }catch(e){ toast('Import Word impossible : '+((e&&e.message)||e),'err',7000); }
+  finally{ inp.value=''; }
+}
+async function chargerDossierBEFichier(inp){
+  const files=[...((inp&&inp.files)||[])]; const nbFichiers=files.length;
+  if(!files.length) return;
+  if(inp) inp.value='';
+  try{
+    const res=await beLignesDepuisDossierBE(files);
+    if(!res || !res.lignes.length) throw new Error('Aucune ligne exploitable dans ce dossier.');
+    beAjouterLignesAuDraftBE(res.lignes,res.observation);
+    toast(res.lignes.length+' ligne(s) importée(s) depuis le dossier ('+nbFichiers+' fichier(s)).','ok',4500);
+  }catch(e){ toast('Import du dossier impossible : '+((e&&e.message)||e),'err',7000); }
+}
 function renderLignesBE(){
   const box=document.getElementById('beLines');
   if(!box||!UI.beDraft) return;
@@ -12660,7 +13177,7 @@ function renderLignesBE(){
       const totalL=totalLigneBE(l);
       const auto=sts.length>0;
       return `<tr data-be-line="${i}">
-      <td class="muted">${i+1}${lignes.length>1?` <button type="button" class="icon-btn danger" data-action="supprimerLigneBE" data-index="${i}" title="Retirer la ligne">${I.trash}</button>`:''}</td>
+      <td class="muted">${i+1} <button type="button" class="icon-btn danger" data-action="supprimerLigneBE" data-index="${i}" title="Retirer la ligne">${I.trash}</button></td>
       <td>
         <textarea rows="2" style="min-height:44px;font-size:12px" oninput="majLigneBE(${i},'designation',this.value)" placeholder="Titre de la ligne (ex. Les attestations délivrées :)">${esc(l.designation||'')}</textarea>
         <div class="be-subs-edit">
@@ -12870,8 +13387,7 @@ function documentBE(be,choix){
   const signNom=be.signataireNom||s.responsable||'';
   const groupe=courriersBE(be);
   const lignesSource=(be.lignes&&be.lignes.length)?be.lignes:[{designation:'',nombre:'',sousTitres:[]}];
-  const nLignes=lignesSource.length;
-  const lignes=lignesSource.map((l,i)=>{
+  const rowData=lignesSource.map((l,i)=>{
     const sts=sousTitresLigneBE(l).filter(st=>st&&(String(st.libelle||'').trim()||String(st.nombre==null?'':st.nombre).trim()));
     const totalL=totalLigneBE(l);
     const sousHtml=sts.length?`<div class="be-sous-titres">${sts.map(st=>{
@@ -12880,33 +13396,149 @@ function documentBE(be,choix){
       const heading=!nb && /:\s*$/.test(lib);
       return `<div class="be-sous-titre${heading?' be-sous-titre-head':''}">${esc(lib)}${nb?` = ${esc(nb)}`:''}</div>`;
     }).join('')}</div>`:'';
-    return `<tr>
-      <td class="n">${i+1}</td>
-      <td>${esc(l.designation||'').replace(/\n/g,'<br>')}${sousHtml}</td>
-      <td class="center">${totalL?esc(totalL):''}</td>
-      ${i===0?`<td class="be-obs-merged" rowspan="${nLignes}">${esc(be.observationUnique||'Pour toutes fins utiles')}</td>`:''}
-    </tr>`;
-  }).join('');
+    const desHtml=`${esc(l.designation||'').replace(/\n/g,'<br>')}${sousHtml}`;
+    const nbHtml=totalL?esc(totalL):'';
+    return {i, desHtml, nbHtml, mesCells:`<td class="n">${i+1}</td><td>${desHtml}</td><td class="center">${nbHtml}</td><td></td>`};
+  });
+  const obsText=be.observationUnique||'Pour toutes fins utiles';
   const groupeHtml=(groupe.length&&c.liste)?`<div class="be-group"><div class="be-group-title">COURRIERS REGROUPÉS SOUS CE BORDEREAU (${groupe.length})</div><table class="be-group-table"><thead><tr><th>Date</th>${c.courriersMode!=='objets'?'<th>N° courrier</th>':''}${c.courriersMode!=='numeros'?'<th>Objet</th>':''}<th>Destinataire</th></tr></thead><tbody>${groupe.map(x=>`<tr><td>${esc(fmtDate(x.date))}</td>${c.courriersMode!=='objets'?`<td>${esc(numeroOfficielDe(x.numero))}</td>`:''}${c.courriersMode!=='numeros'?`<td>${esc(x.objet).replace(/\n/g,'<br>')}</td>`:''}<td>${esc(x.destinataire)}</td></tr>`).join('')}</tbody></table></div>`:'';
   const infos=[]; if(c.destinataire&&be.destinataire) infos.push(`<div><strong>Destinataire :</strong> ${esc(be.destinataire)}</div>`); if(c.expediteur&&s.inspection) infos.push(`<div><strong>Expéditeur :</strong> ${esc(s.inspection)} — ${esc(s.inspection2||'')}</div>`); if(c.date&&!c.signature) infos.push(`<div><strong>Date :</strong> ${esc(fmtDate(be.date))}</div>`);
-  return `<div class="be-page be-page-be">
-    ${enteteBE(c.date?be:Object.assign({},be,{date:''}))}
-    <div class="be-title"><span>BORDEREAU D’ENVOI</span></div>
-    ${infos.length?`<div class="be-info">${infos.join('')}</div>`:''}
-    ${be.intro?`<div class="be-sub">${esc(be.intro)}</div>`:''}
-    ${c.table?`<table class="be-table"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
-      <thead><tr><th>N°</th><th>DÉSIGNATION</th><th>NOMBRE</th><th>OBSERVATIONS</th></tr></thead>
-      <tbody>${lignes||'<tr><td colspan="4" style="text-align:center;color:#666">Aucune pièce</td></tr>'}
-        ${c.pieces?`<tr class="total"><td></td><td>TOTAL</td><td class="center">${total}</td><td></td></tr>`:''}
-      </tbody></table>`:''}
-    <div class="be-arret">Arrêté le présent bordereau à <strong>${esc(nombreEnLettres(total))} (${total})</strong> ${esc((total===1?BE_TERMES[termeBordereauActif(c)].singulier:BE_TERMES[termeBordereauActif(c)].pluriel))}.</div>
-    ${groupeHtml}
-    ${be.observations?`<div class="be-obs"><strong>Observations :</strong> ${esc(be.observations).replace(/\n/g,'<br>')}</div>`:''}
-    ${c.signature?`<div class="be-foot"><div class="be-sign">
+  const infoHtml=infos.length?`<div class="be-info">${infos.join('')}</div>`:'';
+  const introHtml=be.intro?`<div class="be-sub">${esc(be.intro)}</div>`:'';
+  const headerHtml=enteteBE(c.date?be:Object.assign({},be,{date:''}));
+  const arretHtml=`<div class="be-arret">Arrêté le présent bordereau à <strong>${esc(nombreEnLettres(total))} (${total})</strong> ${esc((total===1?BE_TERMES[termeBordereauActif(c)].singulier:BE_TERMES[termeBordereauActif(c)].pluriel))}.</div>`;
+  const obsGenHtml=be.observations?`<div class="be-obs"><strong>Observations :</strong> ${esc(be.observations).replace(/\n/g,'<br>')}</div>`:'';
+  const footHtml=c.signature?`<div class="be-foot"><div class="be-sign">
       <div class="be-date">${esc(s.ville||'Amlamé')}, le ${esc(fmtDate(aujourdhui()))}</div>
       <div class="be-fn">${esc(signFonction)}</div><div class="be-name">${esc(signNom)}</div>
-    </div></div>`:''}
+    </div></div>`:'';
+  const totalRowHtml=`<tr class="total"><td></td><td class="be-total-label">TOTAL :</td><td class="center">${total}</td><td></td></tr>`;
+  const tableHeadHtml='<colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>\n      <thead><tr><th>N°</th><th>DÉSIGNATION</th><th>NOMBRE</th><th>OBSERVATIONS</th></tr></thead>';
+
+  function bePageRender(rows, pageIndex, isLast){
+    const nPage=rows.length;
+    const rowsHtml=rows.length?rows.map((r,k)=>`<tr>
+      <td class="n">${r.i+1}</td>
+      <td>${r.desHtml}</td>
+      <td class="center">${r.nbHtml}</td>
+      ${k===0?`<td class="be-obs-merged" rowspan="${nPage}">${esc(obsText)}</td>`:''}
+    </tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:#666">Aucune pièce</td></tr>';
+    const tableHtml=c.table?`<table class="be-table">${tableHeadHtml}
+      <tbody>${rowsHtml}${isLast?totalRowHtml:''}</tbody></table>`:'';
+    // Page 1 : en-tête + titre + infos + introduction + tableau.
+    // Pages suivantes : uniquement la suite du tableau (sans en-tête institutionnel, sans titre « suite »).
+    const firstPageHead=pageIndex===0?`${headerHtml}
+    <div class="be-title"><span>BORDEREAU D’ENVOI</span></div>
+    ${infoHtml}
+    ${introHtml}`:'';
+    return `<div class="be-page be-page-be${pageIndex>0?' be-page-suite':''}">
+    ${firstPageHead}
+    ${tableHtml}
+    ${isLast?`<div class="be-last-zone">${arretHtml}${groupeHtml}${obsGenHtml}${footHtml}</div>`:''}
   </div>`;
+  }
+
+  if(!c.table) return bePageRender([],0,true);
+
+  // Mesure hors écran (mêmes styles que l'impression) pour répartir les lignes sans débordement.
+  let innerH=1002, headH=270, titleH=46, infoH=0, introH=0, footH=c.signature?234:0, theadH=24, totalRowH=25, obsCellH=40, arretH=24, groupH=0, obsH=0;
+  let rowHeights=rowData.map(()=>28);
+  let mesureOk=false;
+  try{
+    if(typeof document!=='undefined' && document.body){
+      const css=(typeof PRINT_CSS!=='undefined')?PRINT_CSS:'';
+      const wrap=document.createElement('div');
+      wrap.style.cssText='position:absolute;left:-12000px;top:0;width:210mm;visibility:hidden;pointer-events:none;z-index:-1000';
+      wrap.innerHTML=`<style>${css}</style><div class="be-page be-page-be">
+        ${headerHtml}
+        <div class="be-title"><span>BORDEREAU D’ENVOI</span></div>
+        ${infoHtml}${introHtml}
+        <table class="be-table">${tableHeadHtml}<tbody class="be-mes-body">${rowData.map(r=>`<tr data-mesure="${r.i}">${r.mesCells}</tr>`).join('')}${totalRowHtml}</tbody></table>
+        ${arretHtml}${groupeHtml}${obsGenHtml}${footHtml}
+      </div>`;
+      document.body.appendChild(wrap);
+      const pg=wrap.querySelector('.be-page');
+      const cs=getComputedStyle(pg);
+      const hMes=(el)=>{
+        if(!el) return 0;
+        const r=el.getBoundingClientRect(); const st=getComputedStyle(el);
+        const mt=parseFloat(st.marginTop)||0, mb=parseFloat(st.marginBottom)||0;
+        return r.height+mt+mb;
+      };
+      const minH=parseFloat(cs.minHeight)||(297*96/25.4);
+      const padT=parseFloat(cs.paddingTop)||0, padB=parseFloat(cs.paddingBottom)||0;
+      const tInner=minH-padT-padB;
+      const tHead=hMes(pg.querySelector('.be-head'));
+      const tTitle=hMes(pg.querySelector('.be-title'));
+      const tInfo=hMes(pg.querySelector('.be-info'));
+      const tIntro=hMes(pg.querySelector('.be-sub'));
+      const tFootEl=pg.querySelector('.be-foot');
+      const tFoot=tFootEl?tFootEl.getBoundingClientRect().height:0; // ne jamais inclure le margin-top:auto dans la hauteur du pied
+      const theadEl=pg.querySelector('.be-table thead');
+      const tThead=theadEl?theadEl.getBoundingClientRect().height:24;
+      const tTotalEl=pg.querySelector('.be-table tbody tr.total');
+      const tTotal=tTotalEl?tTotalEl.getBoundingClientRect().height:25;
+      const tHeights=[...pg.querySelectorAll('.be-table tbody tr[data-mesure]')].map(tr=>tr.getBoundingClientRect().height);
+      const tArret=hMes(pg.querySelector('.be-arret'));
+      const tGroup=hMes(pg.querySelector('.be-group'));
+      const tObs=hMes(pg.querySelector('.be-obs'));
+      // hauteur de la cellule OBSERVATIONS fusionnée (rowspan)
+      let tObsCell=24;
+      try{
+        const ot=document.createElement('table'); ot.className='be-table'; ot.style.cssText='position:absolute;left:0;top:0;width:182mm;visibility:hidden';
+        ot.innerHTML=`<colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup><tbody><tr><td></td><td></td><td></td><td class="be-obs-merged">${esc(obsText)}</td></tr></tbody>`;
+        wrap.appendChild(ot);
+        const cEl=ot.querySelector('.be-obs-merged'); if(cEl) tObsCell=cEl.getBoundingClientRect().height||24;
+      }catch(e){}
+      document.body.removeChild(wrap);
+      if(tInner>300 && tHead>30 && tHeights.length===rowData.length && tHeights.every(x=>x>0)){
+        innerH=tInner; headH=tHead; titleH=tTitle; infoH=tInfo; introH=tIntro; footH=tFoot; theadH=tThead;
+        totalRowH=tTotal; rowHeights=tHeights; obsCellH=tObsCell; arretH=tArret; groupH=tGroup; obsH=tObs; mesureOk=true;
+      }
+    }
+  }catch(e){ try{ const w=document.querySelector('div[style*="-12000px"]'); if(w) w.remove(); }catch(_e){} console.warn('Mesure pagination bordereau :',e); }
+
+  const SAFE=8;
+  const obsExtra=Math.max(0,obsCellH-28);
+  // Pages intermédiaires : pas de pied/signature, pas de TOTAL, pas de phrase.
+  // Le tableau utilise donc toute la hauteur disponible ; seule la dernière page réserve le bloc de clôture.
+  const baseFirst=headH+titleH+infoH+introH+theadH+SAFE+obsExtra;
+  const baseCont=theadH+SAFE+obsExtra;
+  const finalExtra=totalRowH+arretH+groupH+obsH+SAFE+footH;
+  const capacityFirst=Math.max(100,innerH-baseFirst);
+  const capacityCont=Math.max(100,innerH-baseCont);
+  const capacityLastFirst=Math.max(100,innerH-baseFirst-finalExtra);
+  const capacityLastCont=Math.max(100,innerH-baseCont-finalExtra);
+  const tableRowsHeight=(rows)=>rows.reduce((sum,r)=>{
+    const h=rowHeights[r.i]||28;
+    return sum+h;
+  },0);
+  const pages=[];
+  if(rowData.length){
+    if(tableRowsHeight(rowData)<=capacityLastFirst){
+      pages.push(rowData.slice());
+    }else{
+      let idx=0;
+      while(idx<rowData.length){
+        const isFirst=pages.length===0;
+        const capNoFoot=isFirst?capacityFirst:capacityCont;
+        const capLast=isFirst?capacityLastFirst:capacityLastCont;
+        const rest=rowData.slice(idx);
+        if(tableRowsHeight(rest)<=capLast){
+          pages.push(rest); idx=rowData.length; break;
+        }
+        if(rest.length<=1){ pages.push(rest); idx=rowData.length; break; }
+        let page=[]; let used=0;
+        while(idx<rowData.length-1 && (used+rowHeights[idx]<=capNoFoot || page.length===0)){
+          page.push(rowData[idx]); used+=rowHeights[idx]; idx++;
+        }
+        if(!page.length){ page.push(rowData[idx]); idx++; }
+        pages.push(page);
+      }
+    }
+  }
+  if(!pages.length) pages.push([]);
+  return pages.map((rows,k)=>bePageRender(rows,k,k===pages.length-1)).join('\n');
 }
 function texteIndexableBE(be){
   const lignes=(be.lignes||[]).map(l=>((l.designation||'')+' '+sousTitresLigneBE(l).map(st=>((st&&st.libelle)||'')+' '+((st&&st.nombre)||'')).join(' ')+' '+(l.observations||''))).join(' ');
@@ -13143,7 +13775,7 @@ function choixA4Html(c,type){
   const group=type==='be'&&UI.a4Choix&&UI.a4Choix.be&&courriersBE(UI.a4Choix.be).length>1?`<div class="a4-group-options"><div class="small" style="font-weight:700">Courriers regroupés</div>${box('liste','Afficher la liste des courriers') }<label class="a4-check"><input type="radio" name="a4mode" value="numeros" ${c.courriersMode==='numeros'?'checked':''} onchange="majChoixA4Mode(this.value)"> Afficher seulement les numéros</label><label class="a4-check"><input type="radio" name="a4mode" value="objets" ${c.courriersMode==='objets'?'checked':''} onchange="majChoixA4Mode(this.value)"> Afficher seulement les objets</label><label class="a4-check"><input type="radio" name="a4mode" value="both" ${c.courriersMode==='both'?'checked':''} onchange="majChoixA4Mode(this.value)"> Afficher les objets + numéros</label></div>`:'';
   return `${numeroA4EditableHtml(type)}<div class="a4-choice-title">Dernière étape avant impression — Que voulez-vous afficher sur la page A4 ?</div>
     ${type==='be'?beTermeChoixHtml():''}
-    <div class="a4-choice-grid">${type==='be'?'':box('objet','Afficher l’Objet sur la page A4')}${box('destinataire','Afficher le Destinataire')}${box('expediteur','Afficher l’Expéditeur')}${box('date','Afficher la Date')}${box('pieces','Afficher le Nombre de pièces jointes')}${box('signature','Afficher la Signature / Cachet')}${box('table','Afficher le Tableau complet')}</div>${group}`;
+    <div class="a4-choice-grid">${type==='be'?'':box('objet','Afficher l’Objet sur la page A4')}${box('destinataire','Afficher le Destinataire')}${box('expediteur','Afficher l’Expéditeur')}${box('date','Afficher la Date')}${type==='be'?'':box('pieces','Afficher le Nombre de pièces jointes')}${box('signature','Afficher la Signature / Cachet')}${box('table','Afficher le Tableau complet')}</div>${group}`;
 }
 function ouvrirChoixA4(type,id,reg){
   const be=type==='be'?(DB.bordereaux.find(x=>x.id===id)||((UI.a4Choix&&UI.a4Choix.type==='be'&&UI.a4Choix.id===id)?UI.a4Choix.be:null)):null;
@@ -13225,6 +13857,7 @@ const PRINT_CSS = `
 html,body{margin:0;padding:0;background:#fff;color:#000}
 body{font-family:"Times New Roman",Times,serif;font-size:10.5pt;line-height:1.25;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .be-page{width:210mm;min-height:297mm;padding:8mm 14mm 24mm;margin:0 auto;display:flex;flex-direction:column}
+.be-page + .be-page{page-break-before:always;break-before:page}
 .be-head{display:flex;gap:6mm;align-items:flex-start}
 .be-left{flex:1;text-align:left;padding-top:0}
 .be-left .l{font-size:9.6pt;font-weight:bold;line-height:1.32;text-transform:uppercase;white-space:nowrap}
@@ -13248,12 +13881,14 @@ body{font-family:"Times New Roman",Times,serif;font-size:10.5pt;line-height:1.25
 .be-table col.c1{width:11mm}.be-table col.c3{width:20mm}.be-table col.c4{width:43mm}
 .be-table td.n{text-align:center}
 .be-table td.center{text-align:center}
-.be-table tr.total td{font-weight:bold;background:#fafafa}
-.be-page-be .be-foot{justify-content:flex-end;padding-top:4mm;padding-bottom:10mm}
+.be-table tr.total td{font-weight:bold;background:#ececec;border-top:1px solid #333}.be-table tr.total td.be-total-label{text-align:right}
+.be-page-be .be-last-zone{margin-top:auto;display:flex;flex-direction:column}
+.be-page-be .be-last-zone .be-foot{margin-top:0}
+.be-page-be .be-foot{justify-content:flex-end;margin-top:auto;padding-top:2mm;padding-bottom:0}
 .be-page-be .be-sign{width:82mm;text-align:right;display:flex;flex-direction:column;align-items:flex-end;font-family:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif}
 .be-page-be .be-date{margin-top:0;font-size:13pt;font-weight:bold}
 .be-page-be .be-fn{margin-top:2mm;font-size:13pt;font-style:italic;font-weight:700;letter-spacing:.2px}
-.be-page-be .be-name{margin-top:24mm;font-size:14pt;font-weight:700}
+.be-page-be .be-name{margin-top:12mm;font-size:14pt;font-weight:700}
 .be-arret{margin-top:2.5mm;text-align:right;font-size:10.4pt;line-height:1.35}
 .be-sous-titres{margin-top:1.2mm;padding-left:6mm;line-height:1.4}
 .be-sous-titre{font-size:9.4pt}
@@ -13292,6 +13927,7 @@ const PREVIEW_CSS = `
 html,body{background:#dfe6f0;margin:0}
 body{padding:12px;font-family:"Times New Roman",Times,serif}
 .be-page,.doc-page,.img-page{background:#fff;box-shadow:0 6px 24px rgba(9,25,48,.18);margin:0 auto}
+@media screen{.be-page + .be-page{margin-top:10mm}}
 .doc-page table{border-collapse:collapse;width:100%;font-size:9.5pt}
 .doc-page th,.doc-page td{border:1px solid #888;padding:2px 4px;vertical-align:top}
 .doc-page h1,.doc-page h2{color:#000}
@@ -18584,6 +19220,14 @@ const ACTIONS={
   collerObjet:(id,el)=>collerObjet(el.dataset.cible),
   effacerObjet:(id,el)=>effacerObjet(el.dataset.cible),
   ajouterLigneBE:()=>ajouterLigneBE(),
+  beSaisieManuelle:()=>beSaisieManuelle(),
+  beOuvrirCreerListe:()=>beOuvrirCreerListe(),
+  beFermerCreerListe:()=>beFermerCreerListe(),
+  beAjouterLigneListe:()=>beAjouterLigneListe(),
+  beImporterListe:()=>beImporterListe(),
+  beImporterDossier:()=>beImporterDossier(),
+  beImporterExcel:()=>beImporterExcel(),
+  beImporterWord:()=>beImporterWord(),
   supprimerLigneBE:(id,el)=>supprimerLigneBE(Number(el.dataset.index)),
   ajouterSousTitreBE:(id,el)=>ajouterSousTitreBE(Number(el.dataset.index)),
   supprimerSousTitreBE:(id,el)=>supprimerSousTitreBE(Number(el.dataset.index),Number(el.dataset.sub)),
