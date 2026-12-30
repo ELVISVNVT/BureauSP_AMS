@@ -2279,6 +2279,70 @@ table.om-edit-table td.num{text-align:center;font-weight:800;color:#5b6f86;paddi
   .sync-ep-choix-btn+.sync-ep-choix-btn{border-left:0;border-top:1px solid var(--line-2)}
 }
 </style>
+<style id="spams-mobile-fixes">
+/* ===== Correctifs mobiles SP-AMS Bureau (débordements, tableaux, cibles tactiles) ===== */
+@media (max-width: 760px){
+  /* Cartes : titres et actions contenus */
+  .card-head{align-items:flex-start;gap:8px 10px;padding:12px 13px}
+  .card-head>*{min-width:0;max-width:100%}
+  .actions,.card-head .actions{flex-wrap:wrap;justify-content:flex-start}
+  .card-head .actions .btn{flex:0 1 auto;max-width:100%}
+  .card-body{padding:13px;min-width:0}
+  .page-head{gap:10px}
+  .page-head>*{min-width:0;max-width:100%}
+  .card{min-width:0}
+  /* Boutons : le texte long se replie au lieu de déborder */
+  .btn{white-space:normal;text-align:center;line-height:1.25;max-width:100%;min-height:40px}
+  .btn-sm{min-height:40px}
+  .bloc-danger-actions .btn{width:100%;justify-content:center}
+  /* Grilles : pistes rétrécissables */
+  .set-grid,.form-grid,.om-form-grid,.om-two-col,.accueil-grid,.dossier-layout,.dash-grid,.kpis{grid-template-columns:minmax(0,1fr)!important}
+  .set-grid>*,.form-grid>*,.om-form-grid>*,.om-two-col>*,.accueil-grid>*,.dossier-layout>*{min-width:0;max-width:100%}
+  .field,.om-field{min-width:0;max-width:100%}
+  .field input,.field select,.field textarea,.om-field input,.om-field select,.om-field textarea{min-width:0;max-width:100%;box-sizing:border-box}
+  /* Champs de période (Recherche générale) */
+  #du-res,#au-res{flex:1 1 0;width:0;min-width:0}
+  /* Listes des paramètres */
+  .list-add{flex-wrap:wrap}
+  .list-add input{flex:1 1 150px;min-width:0}
+  .list-add .btn{flex:1 1 auto;justify-content:center}
+  .list-row{min-width:0}
+  /* Tableaux larges : défilement horizontal contenu dans la carte */
+  .card-body>div[style*="overflow:auto"]{max-width:100%;-webkit-overflow-scrolling:touch}
+  .table-wrap,.bloc-table-wrap,.be-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  /* Numérotation des ordres de mission */
+  .om-num-wrap{max-width:100%}
+  .om-field .om-num-wrap{flex-wrap:wrap}
+  .om-field .om-num-wrap input[type=text]{flex:1 1 64px;width:auto!important;min-width:0}
+  /* Aperçu A4 : boutons de catégorie */
+  .lp-cat{white-space:normal;line-height:1.25;height:auto;flex:0 0 auto;max-width:100%;overflow-wrap:anywhere}
+  .lp-cat.on::after{right:1px;top:-5px}
+  #rdA4Pages,.lp-preview-scroll{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .lp-preview-scroll{-webkit-overflow-scrolling:touch}
+  /* Assistant IA : boutons de résultat */
+  .prompt-writer-actions .btn{flex:1 1 auto;justify-content:center}
+  /* Cibles tactiles principales */
+  .icon-btn{width:40px;height:40px}
+  .burger{width:44px;height:44px;font-size:20px}
+  .bell{width:44px;height:44px}
+  .app-history-bar .btn{min-height:38px}
+  .app-breadcrumb button{padding:8px 4px}
+  .global-search{min-width:0;flex:1 1 120px;padding:6px 5px 6px 9px}
+  .global-search input{min-width:0;padding:7px 2px}
+  .global-search .gs-btn{padding:9px 10px;min-height:38px}
+  .sync-badge{padding:8px 10px;min-height:40px}
+  .tb-right{gap:8px;min-width:0}
+  .side-foot button,.side-user button{min-height:40px;padding:8px 10px}
+  #nav button,.nav button{min-height:42px}
+  /* Champs de formulaire : 16px évite le zoom automatique */
+  input,select,textarea{font-size:16px}
+  .search input,.toolbar select{padding-top:9px;padding-bottom:9px}
+}
+@media (max-width: 400px){
+  .content{padding-left:12px!important;padding-right:12px!important}
+  .topbar{padding-left:12px!important;padding-right:12px!important}
+}
+</style>
 </head>
 <body class="auth-locked">
 <noscript><div style="padding:20px;font-family:Segoe UI,sans-serif;background:#fff3cd;color:#664d03">Cette application nécessite JavaScript. Activez-le dans votre navigateur puis rechargez la page.</div></noscript>
@@ -2353,7 +2417,8 @@ table.om-edit-table td.num{text-align:center;font-weight:800;color:#5b6f86;paddi
 <div id="modals"></div>
 <div id="toasts"></div>
 <div id="notifPanel" role="dialog" aria-label="Activité récente"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="lib/supabase.js"></script>
+<script>if(!window.supabase){document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');}</script>
 <script>if(!window.supabase){document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');}</script>
 <script>
 /* SheetJS intégré : import Excel/XLSX/XLS/CSV hors ligne */
@@ -10201,6 +10266,7 @@ let banqueDonneesEtat='Ouvrez cet onglet pour charger vos fichiers et liens.';
 let banqueDonneesChargement=false;
 let banqueDonneesFileQueue=[];
 let banqueDonneesFichierCourant=null;
+const banqueDossiersOuverts=new Set();
 let derniereVueBanqueDonnees='';
 let epImportAuthSession=null;
 let epImportAuthChargement=false;
@@ -10316,9 +10382,59 @@ function banqueRendreListe(){
   const items=banqueDonneesFiltrees();
   if(banqueDonneesChargement){ el.innerHTML='<div class="empty">Chargement de votre banque de données…</div>'; return; }
   if(!items.length){ el.innerHTML=`<div class="empty"><h4>${banqueDonneesItems.length?'Aucun résultat':'Votre banque est vide'}</h4><p>${banqueDonneesItems.length?'Essayez un autre mot ou une autre catégorie.':'Ajoutez un fichier ou un lien pour commencer.'}</p></div>`; return; }
-  el.innerHTML=`<div class="set-grid">${items.map(item=>{
+  const racine={dossiers:{},fichiers:[],n:0};
+  items.forEach(item=>{
+    const seg=banqueSegmentsDossier(item);
+    if(!seg){ racine.fichiers.push({item,nom:''}); return; }
+    let noeud=racine, cle='';
+    seg.dossiers.forEach(d=>{
+      cle+=(cle?'/':'')+d;
+      if(!noeud.dossiers[d]) noeud.dossiers[d]={nom:d,cle:seg.prefixe+'|'+cle,dossiers:{},fichiers:[],n:0};
+      noeud=noeud.dossiers[d]; noeud.n++;
+    });
+    noeud.fichiers.push({item,nom:seg.fichier});
+  });
+  const filtreActif=!!norm(banqueDonneesRecherche)||banqueDonneesCategorie!=='toutes';
+  const rendreNoeud=(n)=>Object.values(n.dossiers).sort((x,y)=>x.nom.localeCompare(y.nom,'fr')).map(d=>{
+    const ouvert=filtreActif||banqueDossiersOuverts.has(d.cle);
+    return `<div class="card" style="margin-bottom:8px"><div class="card-body" style="padding:10px 12px">
+      <button type="button" class="btn" style="width:100%;justify-content:flex-start;text-align:left;overflow-wrap:anywhere" data-action="banqueBasculerDossier" data-cle="${esc(d.cle)}" aria-expanded="${ouvert}">${ouvert?'📂':'📁'} ${esc(d.nom)} · ${d.n} fichier${d.n>1?'s':''}</button>
+      ${ouvert?`<div style="margin:10px 0 0 14px;padding-left:10px;border-left:2px solid var(--line)">${rendreNoeud(d)}</div>`:''}
+    </div></div>`;
+  }).join('')+(n.fichiers.length&&n!==racine&&(n.fichiers.length)?`<div class="set-grid">${n.fichiers.map(f=>banqueCarte(f.item)).join('')}</div>`:'');
+  let vrac='';
+  if(banqueDonneesCategorie==='toutes'){
+    const rechercheActive=!!norm(banqueDonneesRecherche);
+    vrac=BANQUE_DONNEES_CATEGORIES.map(c=>{
+      const fl=racine.fichiers.filter(f=>f.item.categorie===c.id);
+      if(!fl.length) return '';
+      const cle='cat|'+c.id, ouvert=rechercheActive||banqueDossiersOuverts.has(cle);
+      return `<div class="card" style="margin-bottom:8px"><div class="card-body" style="padding:10px 12px">
+      <button type="button" class="btn" style="width:100%;justify-content:flex-start;text-align:left;overflow-wrap:anywhere" data-action="banqueBasculerDossier" data-cle="${esc(cle)}" aria-expanded="${ouvert}">${esc(c.label)} (${fl.length})</button>
+      ${ouvert?`<div class="set-grid" style="margin-top:10px">${fl.map(f=>banqueCarte(f.item)).join('')}</div>`:''}
+    </div></div>`;
+    }).join('');
+  }else if(racine.fichiers.length){
+    vrac=`<div class="set-grid">${racine.fichiers.map(f=>banqueCarte(f.item)).join('')}</div>`;
+  }
+  el.innerHTML=rendreNoeud(racine)+vrac;
+}
+function banqueSegmentsDossier(item){
+  const m=String(item&&item.chemin_storage||'').match(/^(import_[^/]+)\/(.+)$/);
+  if(!m) return null;
+  const parts=m[2].split('/').filter(Boolean);
+  if(parts.length<2) return null;
+  return {prefixe:m[1],dossiers:parts.slice(0,-1),fichier:parts[parts.length-1]};
+}
+function banqueDateHeure(iso){
+  const d=iso?new Date(iso):null;
+  if(!d||isNaN(d)) return '—';
+  const z=n=>String(n).padStart(2,'0');
+  return z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear()+' à '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds());
+}
+function banqueCarte(item){
     const mots=banqueMotsCles(item);
-    const date=item.created_at?fmtDate(item.created_at):'—';
+    const date=banqueDateHeure(item.created_at);
     const taille=item.type==='fichier'?banqueTailleLisible(item.taille_octets):'Lien';
     return `<div class="card"><div class="card-body">
       <div style="display:flex;gap:12px;align-items:flex-start">
@@ -10336,7 +10452,62 @@ function banqueRendreListe(){
         <button type="button" class="btn btn-sm btn-danger-soft" data-action="banqueSupprimer" data-id="${esc(item.id)}">Supprimer</button>
       </div>
     </div></div>`;
-  }).join('')}</div>`;
+}
+function banqueBasculerDossier(cle){
+  if(banqueDossiersOuverts.has(cle)) banqueDossiersOuverts.delete(cle); else banqueDossiersOuverts.add(cle);
+  banqueRendreListe();
+}
+function banqueChoisirDossier(){
+  const input=document.getElementById('banque-dossier-input');
+  if(!input||!('webkitdirectory' in input)||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')){
+    toast('L’import d’un dossier n’est pas disponible sur téléphone. Utilisez la version PC pour importer un dossier.','err',7000);
+    return;
+  }
+  input.click();
+}
+async function banqueImporterDossier(files){
+  const liste=Array.from(files||[]);
+  if(!liste.length) return;
+  if(!enLigne()||!sb) return toast('Connexion Supabase indisponible ; le dossier n’a pas été importé.','err',6000);
+  const prefixe='import_'+banqueCleUnique();
+  const total=liste.length, ignores=[];
+  let ok=0, fait=0;
+  const etat=document.getElementById('banque-etat');
+  const progression=()=>{ banqueDonneesEtat='Import en cours : '+fait+' / '+total+' fichiers'; if(etat){ etat.textContent=banqueDonneesEtat; etat.style.display='block'; etat.className='note blue'; } };
+  progression();
+  for(const fichier of liste){
+    const rel=fichier.webkitRelativePath||fichier.name;
+    if(fichier.size>BANQUE_DONNEES_MAX_FICHIER){ ignores.push(rel+' (plus de 50 Mo)'); fait++; progression(); continue; }
+    const segs=rel.split('/').filter(Boolean).map(x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'_').slice(-140)||'x');
+    const chemin=prefixe+'/'+segs.join('/');
+    const ext=banqueExtension(fichier.name);
+    const categorie=banqueCategorieDetectee(ext);
+    const mime=fichier.type||'application/octet-stream';
+    let envoye=false;
+    try{
+      const {error:uploadError}=await sb.storage.from(BANQUE_DONNEES_BUCKET).upload(chemin,fichier,{upsert:false,contentType:mime});
+      if(uploadError) throw uploadError;
+      envoye=true;
+      const maintenant=new Date().toISOString();
+      const {data,error}=await sb.from(BANQUE_DONNEES_TABLE).insert({
+        titre:fichier.name.replace(/\.[^.]+$/,''),categorie,type:'fichier',chemin_storage:chemin,url:null,extension:ext,
+        taille_octets:fichier.size,type_mime:mime,description:'',mots_cles:[],created_at:maintenant,updated_at:maintenant
+      }).select('*').single();
+      if(error) throw error;
+      if(!data) throw new Error('ligne non retournée');
+      banqueDonneesItems.unshift(data);
+      ok++;
+    }catch(e){
+      if(envoye){ try{ await sb.storage.from(BANQUE_DONNEES_BUCKET).remove([chemin]); }catch(_){} }
+      ignores.push(rel+' ('+String(e&&(e.message||e.details)||e||'erreur')+')');
+    }
+    fait++; progression();
+  }
+  banqueDonneesEtat='';
+  sgCorpusInvalider();
+  banqueRendreFiltres(); banqueRendreListe();
+  const detail=ignores.length?' '+ignores.length+' ignoré'+(ignores.length>1?'s':'')+' : '+ignores.slice(0,5).join(' ; ')+(ignores.length>5?' …':''):'';
+  toast('Import terminé : '+ok+' fichier'+(ok>1?'s':'')+' importé'+(ok>1?'s':'')+'.'+detail,ignores.length?'warn':'ok',ignores.length?15000:6000);
 }
 function banqueRechercheSaisie(value){
   banqueDonneesRecherche=value||'';
@@ -12218,10 +12389,18 @@ function vueBanqueDonnees(){
   const total=banqueDonneesItems.reduce((s,x)=>s+(x.type==='fichier'?Number(x.taille_octets)||0:0),0);
   const stIdx=sgBanqueStatsIndexation();
   const aIndexer=sgBanqueAIndexer().length;
-  return `<div class="page-head"><div><h2>Ma banque de données</h2><p>Vos fichiers et liens, classés dans votre espace Supabase privé.</p></div>
-    <div class="page-actions"><button type="button" class="btn" data-action="banqueAjouterLien">🔗 Ajouter un lien</button><button type="button" class="btn btn-primary" data-action="banqueChoisirFichiers">＋ Ajouter un fichier</button><button type="button" class="btn btn-navy" onclick="ofOuvrirOutils()" title="Convertir, nettoyer, fusionner, compresser et lire vos fichiers directement dans l’application">🛠️ Outils fichiers</button><button type="button" class="btn btn-navy" onclick="sgIndexerDocuments()" title="Extraire le texte des PDF, Word, Excel et documents scannés (OCR français) pour la recherche globale">${I.search} Indexer les documents${aIndexer?' ('+aIndexer+')':''}</button><button type="button" class="btn" data-action="banqueActualiser">Actualiser</button>
+  return `<div class="page-head"><div><h2>Ma banque de données</h2><p>Vos fichiers et liens, classés dans votre espace Supabase privé.</p></div></div>
+    <div class="page-actions" id="banque-barre" style="position:sticky;top:0;z-index:25;background:var(--bg);padding:8px 0;margin-bottom:10px"><button type="button" class="btn" data-action="banqueAjouterLien">🔗 Ajouter un lien</button><button type="button" class="btn btn-primary" data-action="banqueChoisirFichiers">＋ Ajouter un fichier</button><button type="button" class="btn" data-action="banqueChoisirDossier">📁 Importer un dossier</button><button type="button" class="btn btn-navy" onclick="ofOuvrirOutils()" title="Convertir, nettoyer, fusionner, compresser et lire vos fichiers directement dans l’application">🛠️ Outils fichiers</button><button type="button" class="btn btn-navy" onclick="sgIndexerDocuments()" title="Extraire le texte des PDF, Word, Excel et documents scannés (OCR français) pour la recherche globale">${I.search} Indexer les documents${aIndexer?' ('+aIndexer+')':''}</button><button type="button" class="btn" data-action="banqueActualiser">Actualiser</button>
+      <input id="banque-dossier-input" type="file" webkitdirectory directory multiple style="display:none" onchange="banqueImporterDossier(this.files);this.value=''">
       <input id="banque-fichiers-input" type="file" multiple style="display:none" onchange="banqueSelectionnerFichiers(this.files);this.value=''">
+    </div>
+    <div class="card" style="margin-bottom:12px"><div class="card-body">
+      <div id="banque-usage"><div class="stat-line"><span>Espace utilisé</span><strong>${banqueTailleLisible(total)} / 1 Go</strong></div></div>
+      <div class="search" style="margin-top:12px"><span>⌕</span><input id="banque-recherche" type="search" value="${esc(banqueDonneesRecherche)}" placeholder="Rechercher par titre, description ou mot-clé…" oninput="banqueRechercheSaisie(this.value)"></div>
+      <div id="banque-filtres" style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px"></div>
+      <div id="banque-etat" class="note blue" role="status" style="margin-top:10px;display:none">${esc(banqueDonneesEtat)}</div>
     </div></div>
+    <div id="banque-liste"></div>
     <div class="card" style="margin-bottom:12px">
       <div class="card-head"><div><h3>État du personnel</h3><div class="sub">Importer les établissements, le personnel, les directeurs et les saisies depuis un classeur Excel.</div></div></div>
       <div class="card-body">
@@ -12235,14 +12414,7 @@ function vueBanqueDonnees(){
     <div class="card" style="margin-bottom:12px">
       <div class="card-head"><div><h3>Consultation — État du personnel</h3><div class="sub">Rechercher un établissement ou une personne, consulter les effectifs et gérer les fiches.</div></div></div>
       <div class="card-body"><div id="ep-consultation-root"><div class="empty">Vérification de la session Supabase…</div></div></div>
-    </div>
-    <div class="card" style="margin-bottom:12px"><div class="card-body">
-      <div id="banque-usage"><div class="stat-line"><span>Espace utilisé</span><strong>${banqueTailleLisible(total)} / 1 Go</strong></div></div>
-      <div class="search" style="margin-top:12px"><span>⌕</span><input id="banque-recherche" type="search" value="${esc(banqueDonneesRecherche)}" placeholder="Rechercher par titre, description ou mot-clé…" oninput="banqueRechercheSaisie(this.value)"></div>
-      <div id="banque-filtres" style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px"></div>
-      <div id="banque-etat" class="note blue" role="status" style="margin-top:10px;display:none">${esc(banqueDonneesEtat)}</div>
-    </div></div>
-    <div id="banque-liste"></div>`;
+    </div>`;
 }
 const MODULES=[
   {id:'dashboard',nom:'Tableau de bord',ic:'grid',titre:'Tableau de bord',sous:'Vue d’ensemble de l’activité du service'},
@@ -12311,6 +12483,7 @@ function rendre(){
     }
   }
   if(UI.vue==='banqueDonnees'){
+    try{ const tb=document.querySelector('.topbar'), br=document.getElementById('banque-barre'); if(br) br.style.top=(tb&&getComputedStyle(tb).position==='sticky'?tb.offsetHeight:0)+'px'; }catch(e){}
     if(derniereVueBanqueDonnees!=='banqueDonnees'){
       banqueCharger();
       epConsultationRendre();
@@ -29711,6 +29884,8 @@ const ACTIONS={
   appAllerVue:(id,el)=>appAllerVue(el.dataset.vue),
   recharger:()=>rechargerTout(),
   banqueChoisirFichiers:()=>banqueOuvrirChoixFichiers(),
+  banqueChoisirDossier:()=>banqueChoisirDossier(),
+  banqueBasculerDossier:(id,el)=>banqueBasculerDossier(el.dataset.cle),
   banqueActualiser:()=>banqueCharger(true),
   banqueAjouterLien:()=>banqueAjouterLien(),
   epImportChoisirFichier:()=>epImportChoisirFichier(),
