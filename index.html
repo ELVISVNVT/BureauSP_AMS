@@ -768,7 +768,14 @@ mark{background:#fff2a8;color:inherit;border-radius:3px;padding:0 1px}
 .chip-agent{background:#e8f1ff;color:#1d4ed8;border:1px solid #d7e5fb;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600}
 
 /* ---------- Archives : dossiers / dépôt / stock ---------- */
-.folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:15px}
+.folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px;padding:15px;width:100%;box-sizing:border-box}
+#arch-sticky .page-actions{gap:6px}
+#arch-sticky .btn{padding:5px 10px;font-size:12.5px;min-height:0}
+.folder-card{overflow-wrap:anywhere;word-break:normal;min-width:0}
+.folder-card .folder-top>div{flex:1;min-width:0}
+.folder-card .folder-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.folder-card .folder-actions .btn{min-width:0;white-space:normal;flex:none;padding:6px 8px;font-size:12px}
+.folder-card .folder-actions .btn:last-child:nth-child(odd){grid-column:1/-1}
 .folder-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;display:flex;flex-direction:column;gap:9px;box-shadow:0 1px 2px rgba(16,35,63,.05);min-width:0}
 .folder-top{display:flex;gap:9px;align-items:flex-start;min-width:0}
 .folder-top svg{width:28px;height:28px;color:var(--gold);flex:none}
@@ -2365,7 +2372,7 @@ table.om-edit-table td.num{text-align:center;font-weight:800;color:#5b6f86;paddi
     </div>
     <div class="auth-error" id="loginError" role="alert" aria-live="polite"></div>
     <button class="btn btn-primary auth-btn" id="loginBtn" type="submit">Se connecter</button>
-    <div class="auth-foot">GESTION DES COURRIERS · IEPP AMOU-SUD</div>
+    <div class="auth-foot">GESTION DES COURRIERS · IEPP AMOU-SUD<br><span id="versionApkLogin" style="opacity:.75"></span></div>
   </form>
 </div>
 <div class="app">
@@ -2381,7 +2388,7 @@ table.om-edit-table td.num{text-align:center;font-weight:800;color:#5b6f86;paddi
     </div>
     <div class="side-foot">
       <button data-action="aide" title="Aide et mode d’emploi">? Aide</button>
-      <span>v3.0 · <span id="anneeSide">2026</span></span>
+      <span>v3.0 · <span id="anneeSide">2026</span> · APK <span id="versionApkSide"></span></span>
     </div>
   </aside>
   <div class="main">
@@ -2641,7 +2648,7 @@ const UI = {
   agentId:null,
   triAgents:{col:'nom',sens:1},
   filtreDocsAgent:'tous',
-  vueArchivesMode:'liste',
+  vueArchivesMode:'dossiers',
   archivesPath:'',
   archivesSort:'nom',
   selDossiers:[],
@@ -2651,6 +2658,8 @@ const UI = {
   importPersonnel:null,
   loading:true
 };
+const APP_VERSION_BUREAU='1.4';
+document.addEventListener('DOMContentLoaded',()=>{ ['versionApkSide','versionApkLogin'].forEach(i=>{ const e=document.getElementById(i); if(e) e.textContent=(i==='versionApkLogin'?'Version ':'')+APP_VERSION_BUREAU; }); });
 let APP_NAV={stack:[],index:-1,lastSig:'',suppress:false};
 function appSnapshot(){
   return {vue:UI.vue||'dashboard',archivesPath:UI.archivesPath||'',assistantCurrentId:UI.assistant.currentId||null,audioTab:UI.audio.tab||'enregistres',agentId:UI.agentId||null};
@@ -3189,8 +3198,10 @@ function typeFichier(nom,mime){
   return 'autre';
 }
 function iconeFichier(nom,mime){
-  const t=typeFichier(nom,mime);
-  const c={pdf:'#dc2626',word:'#2563eb',excel:'#0f9d58',powerpoint:'#d24726',image:'#7c3aed',audio:'#0891b2',texte:'#475569',autre:'#64748b'}[t];
+  let t=typeFichier(nom,mime);
+  const ex=String(nom||'').toLowerCase().split('.').pop();
+  if(t==='autre'){ if(['xlsm','xlsb','xltm','ods'].includes(ex)) t='excel'; else if(['apk','aab','xapk','apks'].includes(ex)) t='apk'; else if(['zip','rar','7z','tar','gz'].includes(ex)) t='archive'; else if(['mp4','mkv','avi','mov','3gp'].includes(ex)) t='video'; }
+  const c={pdf:'#dc2626',word:'#2563eb',excel:'#0f9d58',powerpoint:'#d24726',image:'#7c3aed',audio:'#0891b2',texte:'#475569',apk:'#16a34a',archive:'#b45309',video:'#be185d',autre:'#64748b'}[t]||'#64748b';
   return `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>`;
 }
 
@@ -4098,6 +4109,7 @@ function cloudPlanifierOMTable(){
   },450);
 }
 function cloudSauverOMDocument(rec){
+  try{ archivesPlanifierSync(4000); }catch(e){}
   if(!rec||!rec.id) return Promise.resolve(false);
   const copie=JSON.parse(JSON.stringify(rec));
   return cloudEnregistrerModule(TABLES_MODULES.ordresMission,{
@@ -4969,7 +4981,8 @@ async function idbEcrireLot(store,liste){
   majIndicateurSync();
   return true;
 }
-async function idbSupprimer(store,key){
+async function idbSupprimer(store,key,force){
+  if(store==='fichiers' && !force && typeof archiveRefExiste==='function' && archiveRefExiste(key)){ return true; } /* fichier encore référencé par une archive automatique : on ne l’efface pas du stockage */
   if(store==='kv'){
     cacheSupprimerKV(key);
     if(enLigne()){
@@ -5408,6 +5421,7 @@ async function enregistrer(store,obj){
   const arr=DB[store];
   const i=arr.findIndex(x=>x.id===obj.id);
   if(i>=0) arr[i]=obj; else arr.push(obj);
+  if(store==='arrives'||store==='departs'||store==='bordereaux'){ try{ archivesPlanifierSync(); }catch(e){} }
 }
 function listeFichiers(x){
   if(!x) return [];
@@ -5999,6 +6013,7 @@ function fermerModale(){
   if(onClose){ try{ onClose(); }catch(e){ console.error('Nettoyage de la modale impossible :',e); } }
   if(confirmResolve){ const r=confirmResolve; confirmResolve=null; r(false); }
   if(promptResolve){ const r=promptResolve; promptResolve=null; r(null); }
+  try{ archApresFermeture(); }catch(e){}
 }
 function confirmer(message,{titre='Confirmation',ok='Supprimer',annuler='Annuler',danger=true}={}){
   return new Promise(res=>{
@@ -12482,6 +12497,9 @@ function rendre(){
       cloudHydraterNouveauxModules().catch(e=>console.warn('Chargement nouveaux modules :',e));
     }
   }
+  if(UI.vue==='archives'){
+    try{ const tb=document.querySelector('.topbar'), br=document.getElementById('arch-sticky'); if(br) br.style.top=(tb&&getComputedStyle(tb).position==='sticky'?tb.offsetHeight:0)+'px'; }catch(e){}
+  }
   if(UI.vue==='banqueDonnees'){
     try{ const tb=document.querySelector('.topbar'), br=document.getElementById('banque-barre'); if(br) br.style.top=(tb&&getComputedStyle(tb).position==='sticky'?tb.offsetHeight:0)+'px'; }catch(e){}
     if(derniereVueBanqueDonnees!=='banqueDonnees'){
@@ -18034,6 +18052,7 @@ async function enregistrerDocGenere(blob,nom,mime){
     };
     await idbEcrire('archives',arch);
     DB.archives.unshift(arch);
+    archivesPlanifierSync();
     return true;
   }catch(e){ console.warn('Archivage du document généré :',e); return false; }
 }
@@ -18471,7 +18490,7 @@ function archGCount(path){ const p=archGNorm(path); return DB.archives.filter(a=
 function archGFileActions(a){
   return `<div class="actions">
     <button class="icon-btn" data-action="consulterArchive" data-id="${a.id}" title="Aperçu">👁️</button>
-    ${/\.(txt|html?)$/i.test(a.nom||'')?`<button class="icon-btn" data-action="archiveModifierFichierTexte" data-id="${a.id}" title="Ouvrir / modifier le contenu">📝</button>`:''}
+    ${/\.(txt|html?)$/i.test(a.nom||'')&&!a.ref?`<button class="icon-btn" data-action="archiveModifierFichierTexte" data-id="${a.id}" title="Ouvrir / modifier le contenu">📝</button>`:''}
     <button class="icon-btn" data-action="telechargerArchive" data-id="${a.id}" title="Télécharger">⬇</button>
     <button class="icon-btn" data-action="archiveRenommerFichierGestion" data-id="${a.id}" title="Renommer">✏️</button>
     <button class="icon-btn" data-action="archiveDeplacerGestion" data-id="${a.id}" title="Déplacer">✂️</button>
@@ -18500,6 +18519,125 @@ function archGBreadcrumb(path){
   parts.forEach(p=>{ cur=cur?cur+'/'+p:p; html+=' <span class="muted">›</span> <button class="link-btn" data-action="archiveAllerChemin" data-path="'+esc(cur)+'">'+esc(p)+'</button>'; });
   return html;
 }
+/* ---------- Refonte Archives : modale de dossier, Non classés, archivage automatique par référence ---------- */
+const ARCH_NON_CLASSES='Non classés';
+const ARCH_MAX_FICHIER=50*1024*1024;
+const ARCH_SOURCES=[
+  {store:'arrives',dossier:'Courriers arrivés',categorie:'arrive',lib:'Courrier arrivé',vue:'arrives',liste:()=>DB.arrives,pjs:x=>listeFichiers(x)},
+  {store:'departs',dossier:'Courriers départ',categorie:'depart',lib:'Courrier départ',vue:'departs',liste:()=>DB.departs,pjs:x=>listeFichiers(x)},
+  {store:'bordereaux',dossier:"Bordereaux d'envoi",categorie:'be',lib:"Bordereau d'envoi",vue:'bordereaux',liste:()=>DB.bordereaux,pjs:x=>listeFichiers(x)},
+  {store:'ordresMission',dossier:'Ordres de mission',categorie:'autre',lib:'Ordre de mission',vue:'ordresMission',liste:()=>{ try{ return typeof omListe==='function'?(omListe()||[]):[]; }catch(e){ return []; } },pjs:x=>Array.isArray(x&&x.piecesJointes)?x.piecesJointes:[]}
+];
+function archExclusions(){
+  const set=new Set(Array.isArray(DB.settings.archiveRefExclus)?DB.settings.archiveRefExclus:[]);
+  (DB.settings.archiveTrash||[]).forEach(t=>{ (t.kind==='file'?[t.data]:(t.docs||[])).forEach(a=>{ if(a&&a.ref&&a.fichierId) set.add(a.fichierId); }); });
+  return set;
+}
+function archiveRefExiste(fid){
+  if(!fid) return false;
+  if(DB.archives.some(a=>a.ref&&a.fichierId===fid)) return true;
+  return (DB.settings.archiveTrash||[]).some(t=>(t.kind==='file'?[t.data]:(t.docs||[])).some(a=>a&&a.ref&&a.fichierId===fid));
+}
+function archiveSourceReference(fid){
+  for(const src of ARCH_SOURCES){
+    for(const x of (src.liste()||[])){ if(x && (src.pjs(x)||[]).some(f=>f&&f.id===fid)) return true; }
+  }
+  return false;
+}
+function archiveFichierEncoreUtilise(fid,exceptId){
+  if(DB.archives.some(a=>a.id!==exceptId&&a.fichierId===fid)) return true;
+  if((DB.settings.archiveTrash||[]).some(t=>(t.kind==='file'?[t.data]:(t.docs||[])).some(a=>a&&a.id!==exceptId&&a.fichierId===fid))) return true;
+  return archiveSourceReference(fid);
+}
+async function archiveLibererFichier(a){
+  if(!a||!a.fichierId) return;
+  if(a.ref){
+    const ex=new Set(Array.isArray(DB.settings.archiveRefExclus)?DB.settings.archiveRefExclus:[]);
+    ex.add(a.fichierId); DB.settings.archiveRefExclus=[...ex];
+    try{ await sauverParams(); }catch(e){}
+  }
+  if(!archiveFichierEncoreUtilise(a.fichierId,a.id)){ try{ await idbSupprimer('fichiers',a.fichierId,true); }catch(e){} }
+}
+function archProvenanceHtml(a){
+  if(!a||!a.source) return '';
+  const src=ARCH_SOURCES.find(x=>x.store===a.source.store);
+  const existe=!!(src&&(src.liste()||[]).some(x=>x&&x.id===a.source.id));
+  return `<div class="small" style="margin-top:2px;color:#1d4ed8">🔗 ${esc(a.source.libelle||'Pièce jointe')}${existe?` <button class="link-btn" data-action="archiveOuvrirOrigine" data-id="${esc(a.id)}">Ouvrir l’enregistrement d’origine ↗</button>`:' <span class="muted">(enregistrement d’origine supprimé — le fichier reste archivé)</span>'}</div>`;
+}
+function archiveOuvrirOrigine(id){
+  const a=DB.archives.find(x=>x.id===id); if(!a||!a.source) return;
+  const src=ARCH_SOURCES.find(x=>x.store===a.source.store); if(!src) return;
+  const rec=(src.liste()||[]).find(x=>x&&x.id===a.source.id);
+  if(!rec) return toast('L’enregistrement d’origine a été supprimé.','warn',5000);
+  UI.archRetour=false; UI.archModal=false; fermerModale();
+  UI.vue=src.vue; rendre();
+  if(src.store==='arrives'||src.store==='departs'){ if(UI.filtres[src.store]){ UI.filtres[src.store].q=''; UI.filtres[src.store].objet=''; } setTimeout(()=>voirCourrier(src.store,rec.id),150); }
+  else if(src.store==='bordereaux'){ setTimeout(()=>{ try{ apercuBE(rec.id); }catch(e){} },150); }
+}
+let _archSyncTimer=null,_archSyncEnCours=false,_archSyncRelance=false;
+function archivesPlanifierSync(delai){
+  clearTimeout(_archSyncTimer);
+  _archSyncTimer=setTimeout(()=>{ archivesSynchroniser().catch(e=>console.warn('Archivage automatique :',e)); },delai==null?1500:delai);
+}
+async function archivesSynchroniser(){
+  if(_archSyncEnCours){ _archSyncRelance=true; return 0; }
+  _archSyncEnCours=true; let n=0, classes=0, chemins=false;
+  try{
+    // 1. Fichiers sans dossier -> « Non classés » (aucun fichier créé ni supprimé : seul le champ dossier change)
+    for(const a of DB.archives.slice()){
+      if(!a.dossier && !a.sousDossier){ a.dossier=ARCH_NON_CLASSES; a.majLe=maintenant(); await enregistrer('archives',a); classes++; }
+    }
+    if(classes){ archGAddPath(ARCH_NON_CLASSES); chemins=true; }
+    // 2. Pièces jointes -> références
+    const deja=new Set(DB.archives.filter(a=>a.ref&&a.fichierId).map(a=>a.fichierId));
+    const exclus=archExclusions();
+    const annee0=String(new Date().getFullYear());
+    for(const src of ARCH_SOURCES){
+      for(const x of (src.liste()||[]).slice()){
+        if(!x||!x.id) continue;
+        for(const pj of (src.pjs(x)||[])){
+          if(!pj||!pj.id||deja.has(pj.id)||exclus.has(pj.id)) continue;
+          const dateSrc=String(x.date||x.creeLe||'').slice(0,10);
+          const m=dateSrc.match(/^(\d{4})/); const annee=m?m[1]:annee0;
+          const num=x.numero||x.reference||'';
+          const rec={id:'arref_'+pj.id,nom:pj.nom||'Document',categorie:src.categorie,dossier:src.dossier,sousDossier:annee,
+            courrierNumero:num,date:/^\d{4}-\d{2}-\d{2}$/.test(dateSrc)?dateSrc:aujourdhui(),description:'',
+            mime:pj.mime||'',taille:pj.taille||0,fichierId:pj.id,ref:true,
+            source:{store:src.store,id:x.id,numero:num,libelle:src.lib+(num?' n° '+num:''),date:dateSrc},
+            texte:'',quantite:1,mouvements:[],creeLe:maintenant()};
+          await enregistrer('archives',rec);
+          deja.add(pj.id); n++;
+          const full=src.dossier+'/'+annee;
+          if(!archGAllPaths().includes(full)){ archGAddPath(full); chemins=true; }
+        }
+      }
+    }
+    if(chemins){ try{ await sauverParams(); }catch(e){} }
+  }finally{
+    _archSyncEnCours=false;
+    if(_archSyncRelance){ _archSyncRelance=false; archivesPlanifierSync(500); }
+  }
+  if((n||classes)&&UI.vue==='archives'){ try{ majTableauArchives(); }catch(e){} }
+  if(n) console.info('Archivage automatique : '+n+' pièce(s) jointe(s) référencée(s).');
+  return n;
+}
+function archOuvrirModale(path){
+  UI.archivesPath=archGNorm(path); UI.archModal=true; UI.archRetour=false;
+  ouvrirModale({titreHtml:'<span id="arch-modal-titre">'+esc(archGNorm(path).split('/').pop()||'Archive Documentaire')+'</span>',sous:'Contenu du dossier — fichiers et sous-dossiers',large:true,
+    corps:'<div id="archive-manager">'+vueGestionnaireArchives()+'</div>',
+    pied:'<button class="btn" data-close="1">Fermer</button>',
+    onClose:()=>{ setTimeout(()=>{ if(document.getElementById('modalWrap')){ if(UI.archModal) UI.archRetour=true; } else { UI.archRetour=false; UI.archModal=false; UI.archivesPath=''; } },0); }});
+}
+function archMajModale(){
+  const gm=document.getElementById('archive-manager'); if(!gm) return;
+  gm.innerHTML=vueGestionnaireArchives();
+  const t=document.getElementById('arch-modal-titre'); if(t) t.textContent=archGNorm(UI.archivesPath).split('/').pop()||'Archive Documentaire';
+}
+function archApresFermeture(){
+  setTimeout(()=>{
+    if(UI.archRetour && UI.archModal && UI.vue==='archives' && !document.getElementById('modalWrap')){ UI.archRetour=false; archOuvrirModale(UI.archivesPath); }
+  },0);
+}
 function vueGestionnaireArchives(){
   const path=archGNorm(UI.archivesPath);
   const q=String(UI.filtres.archives.q||'').trim();
@@ -18516,16 +18654,19 @@ function vueGestionnaireArchives(){
   return `<div class="archive-gestion" style="border:1px solid #dbe4f0;border-radius:10px;margin:8px 0 12px;overflow:hidden">
     <div style="padding:9px 11px;background:#f7faff;border-bottom:1px solid #e3ebf5;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
       <div class="small" style="font-weight:600">${archGBreadcrumb(path)}</div>
-      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn btn-sm btn-primary" data-action="archiveNouveauFichier" data-path="${esc(path)}">➕ Nouveau fichier</button><button class="btn btn-sm" data-action="archiveCreerDossier">➕ Sous-dossier</button><select class="btn btn-sm" onchange="UI.archivesSort=this.value;majTableauArchives()" title="Trier"><option value="nom" ${sort==='nom'?'selected':''}>Trier par Nom</option><option value="date" ${sort==='date'?'selected':''}>Trier par Date</option><option value="taille" ${sort==='taille'?'selected':''}>Trier par Taille</option></select></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${path?`<button class="btn btn-sm" data-action="archiveAllerChemin" data-path="${esc(path.split('/').slice(0,-1).join('/'))}">⬅ Retour</button>`:''}<button class="btn btn-sm btn-primary" data-action="archiveNouveauFichier" data-path="${esc(path)}">➕ Nouveau fichier</button><button class="btn btn-sm" data-action="archiveCreerDossier">➕ Sous-dossier</button><select class="btn btn-sm" onchange="UI.archivesSort=this.value;majTableauArchives()" title="Trier"><option value="nom" ${sort==='nom'?'selected':''}>Trier par Nom</option><option value="date" ${sort==='date'?'selected':''}>Trier par Date</option><option value="taille" ${sort==='taille'?'selected':''}>Trier par Taille</option></select></div>
     </div>
     <div style="padding:9px 11px 0">${archiveNoteHtml(path)}</div>
     ${q?`<div class="small muted" style="padding:6px 11px">Résultats de recherche dans tous les dossiers : ${folders.length} dossier(s), ${files.length} fichier(s).</div>`:''}
     <div style="padding:9px 11px">${folders.length?`<div class="folder-grid">${folders.map(archGFolderCard).join('')}</div>`:''}
-      ${files.length?`<div style="display:flex;flex-direction:column;gap:6px;margin-top:${folders.length?'10px':'0'}">${files.map(a=>`<div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid #e1e8f1;border-radius:8px;background:#fff">${iconeFichier(a.nom,a.mime)}<div style="flex:1;min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.nom)}</div><div class="small muted">${esc(archGPathOf(a)||'Racine')} · ${fmtTaille(a.taille)} · ${esc(fmtDate(a.date))}</div></div>${archGFileActions(a)}</div>`).join('')}</div>`:''}
+      ${files.length?`<div style="display:flex;flex-direction:column;gap:6px;margin-top:${folders.length?'10px':'0'}">${files.map(a=>`<div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid #e1e8f1;border-radius:8px;background:#fff">${iconeFichier(a.nom,a.mime)}<div style="flex:1;min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.nom)}</div><div class="small muted">${esc(archGPathOf(a)||'Racine')} · ${fmtTaille(a.taille)} · ${esc(fmtDate(a.date))}</div>${archProvenanceHtml(a)}</div>${archGFileActions(a)}</div>`).join('')}</div>`:''}
       ${!folders.length&&!files.length?`<div class="empty" style="padding:18px"><p>${q?'Aucun dossier ou fichier ne correspond à la recherche.':'Ce dossier est vide. Importez des fichiers ou créez un sous-dossier.'}</p></div>`:''}
     </div></div>`;
 }
-function archiveAllerChemin(path){ UI.archivesPath=archGNorm(path); UI.filtres.archives.q=''; UI.filtres.archives.dossier='tous'; UI.page.archives=1; rendre(); }
+function archiveAllerChemin(path){
+  const p=archGNorm(path); UI.archivesPath=p; UI.filtres.archives.q=''; UI.filtres.archives.dossier='tous'; UI.page.archives=1;
+  if(document.getElementById('archive-manager')) archMajModale(); else archOuvrirModale(p);
+}
 async function archiveCreerDossierGestion(parent){
   const base=archGNorm(parent!=null?parent:UI.archivesPath);
   const nom=await demanderTexte({titre:base?'Créer un sous-dossier':'Créer un dossier',label:'Nom du nouveau dossier :',placeholder:'Ex. : Contrats'});
@@ -18577,7 +18718,7 @@ async function archiveRenommerFichierGestion(id){
   if(ext && !nom.toLowerCase().endsWith(ext.toLowerCase())) nom=nom.replace(/\.[^.]+$/,'')+ext;
   if(DB.archives.some(x=>x.id!==id&&archGPathOf(x)===archGPathOf(a)&&norm(x.nom)===norm(nom))) return toast('Ce nom existe déjà dans ce dossier. Choisissez un autre nom.','warn',5000);
   a.nom=nom; a.majLe=maintenant();
-  try{ const fr=await idbLire('fichiers',a.fichierId); if(fr){ fr.nom=nom; await idbEcrire('fichiers',fr); } }catch(e){}
+  if(!a.ref){ try{ const fr=await idbLire('fichiers',a.fichierId); if(fr){ fr.nom=nom; await idbEcrire('fichiers',fr); } }catch(e){} }
   await enregistrer('archives',a); rendre(); toast('Fichier renommé.','ok');
 }
 async function archiveSupprimerFichierGestion(id){
@@ -18608,8 +18749,9 @@ async function archivePurgerCorbeille(id){
   const list=DB.settings.archiveTrash||[]; const t=list.find(x=>x.id===id); if(!t) return;
   if(!await confirmer('Supprimer définitivement cet élément de la Corbeille ?','Supprimer définitivement')) return;
   const docs=t.kind==='file'?[t.data]:t.docs||[];
-  for(const a of docs){ if(a&&a.fichierId){ try{ await idbSupprimer('fichiers',a.fichierId); }catch(e){} } }
-  DB.settings.archiveTrash=list.filter(x=>x.id!==id); await sauverParams(); fermerModale(); rendre(); toast('Supprimé définitivement.','ok');
+  DB.settings.archiveTrash=list.filter(x=>x.id!==id);
+  for(const a of docs){ if(a&&a.fichierId){ try{ await archiveLibererFichier(a); }catch(e){} } }
+  await sauverParams(); fermerModale(); rendre(); toast('Supprimé définitivement.','ok');
 }
 function archiveDeplacerGestion(id,copie){
   const a=DB.archives.find(x=>x.id===id); if(!a) return;
@@ -18624,16 +18766,14 @@ async function archiveDeplacerSubmit(e,id,copie){
   await sauverParams(); fermerModale(); rendre(); toast(copie?'Fichier copié.':'Fichier déplacé.','ok'); return false;
 }
 function archiveImporterFichiersGestion(){
-  const input=document.createElement('input'); input.type='file'; input.multiple=true; input.accept='.pdf,.doc,.docx,.xls,.xlsx,.csv,.html,.htm,.txt,.jpg,.jpeg,.png,.webp,.mp3,.wav,.webm,.m4a,.mp4,.ogg'; input.style.display='none'; document.body.appendChild(input);
-  input.onchange=async()=>{ const fs=[...input.files||[]]; input.remove(); if(!fs.length)return; const parts=archGNorm(UI.archivesPath).split('/').filter(Boolean); await importerFichiersDossier(fs,parts[0]||'',parts.slice(1).join('/')); };
+  const input=document.createElement('input'); input.type='file'; input.multiple=true; input.style.display='none'; document.body.appendChild(input);
+  input.onchange=async()=>{ const fs=[...input.files||[]]; input.remove(); if(!fs.length)return; const parts=archGNorm(UI.archivesPath).split('/').filter(Boolean); await importerFichiersDossier(fs,parts[0]||ARCH_NON_CLASSES,parts.slice(1).join('/')); };
   input.click();
 }
 function archiveImporterDossierGestion(){
   const input=document.createElement('input'); input.type='file'; input.webkitdirectory=true; input.setAttribute('webkitdirectory',''); input.multiple=true; input.style.display='none'; document.body.appendChild(input);
   input.onchange=async()=>{
     const fs=[...input.files||[]]; input.remove(); if(!fs.length)return;
-    const total=fs.reduce((n,f)=>n+(f.size||0),0);
-    if(total>50*1024*1024){ const mo=(total/1024/1024).toFixed(1).replace('.',','); return toast(`Ce dossier est trop lourd (${mo} Mo). Importez-le en 2 fois, ou choisissez un dossier plus léger.`,'warn',7000); }
     const base=archGNorm(UI.archivesPath); const groups=new Map();
     for(const f of fs){ const rel=String(f.webkitRelativePath||f.name).replace(/\\/g,'/'); const parts=rel.split('/').filter(Boolean); parts.pop(); const target=archGNorm([base,...parts].join('/')); archGAddPath(target); const key=target; if(!groups.has(key)) groups.set(key,[]); groups.get(key).push(f); }
     let done=0; toast('⏳ Importation du dossier en cours... 0 fichier importé...','warn',3000);
@@ -18655,7 +18795,8 @@ function vueArchives(){
   const totalQ=DB.archives.reduce((s,a)=>s+(Number(a.quantite)||0),0);
   const mode=UI.vueArchivesMode;
   const nOcr=docsOcrManquants().length;
-  return `<div class="page-head"><div><h2>Archives documentaires</h2><p>${DB.archives.length} document(s) · ${totalQ} exemplaire(s) en stock — classés par catégorie et dossier, avec recherche dans le contenu des fichiers.</p></div>
+  return `<div class="page-head"><div><h2>Archives documentaires</h2><p>${DB.archives.length} document(s) · ${totalQ} exemplaire(s) en stock — classés par catégorie et dossier, avec recherche dans le contenu des fichiers.</p></div></div>
+    <div id="arch-sticky" style="position:sticky;top:0;z-index:25;background:var(--bg);padding:4px 0 6px;margin-bottom:8px">
     <div class="page-actions">
       <button class="btn" data-action="archiveImporterDossier">📁 Importer un dossier</button>
       <button class="btn" data-action="archiveCreerDossier">➕ Créer un dossier</button>
@@ -18664,20 +18805,23 @@ function vueArchives(){
       <button class="btn btn-danger-soft" data-action="archiveCorbeille">🗑️ Corbeille</button>
       <button class="btn btn-sm" data-action="apercuInventaire">${I.print} Inventaire A4</button>
       <button class="btn btn-sm" data-action="ocrLot" title="Indexer les PDF, Word, Excel et images non indexés">${I.search} OCR${nOcr?' ('+nOcr+')':''}</button>
-    </div></div>
-    <div class="card">
+    </div>
+    </div>
+    <div class="card" style="margin-bottom:10px;background:#fff">
       <div class="tabs">${CATS.map(c=>`<button class="tab ${f.cat===c.id?'on':''}" data-action="archiveCat" data-cat="${c.id}">${esc(c.nom)}<span class="n">${counts[c.id]||0}</span></button>`).join('')}</div>
       <div class="toolbar">
         <div class="search">${I.search}<input type="search" id="arch-q" value="${esc(f.q)}" placeholder="Rechercher un mot, un chiffre, un nom de fichier, un dossier ou le contenu d’un PDF…" oninput="majFiltreArchiveDiffere(this.value)"></div>
         <select id="arch-dossier" onchange="majFiltreArchive('dossier',this.value)"><option value="tous">Tous les dossiers</option><option value="__none" ${f.dossier==='__none'?'selected':''}>Sans dossier</option>${dossiersArchives().map(d=>`<option ${f.dossier===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
         ${f.dossier && f.dossier!=='tous' && f.dossier!=='__none' && sousDossiersArchive(f.dossier).length ? `<select id="arch-sous-dossier" onchange="majFiltreArchive('sousDossier',this.value)"><option value="tous">Tous les sous-dossiers</option>${sousDossiersArchive(f.dossier).map(x=>`<option value="${esc(x)}" ${f.sousDossier===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
+        <select id="arch-tri" onchange="UI.archivesSort=this.value;UI.archivesSortChoisi=true;majTableauArchives()" title="Trier"><option value="nom" ${(UI.archivesSort||'nom')==='nom'?'selected':''}>Trier par nom</option><option value="date" ${UI.archivesSort==='date'?'selected':''}>Trier par date</option><option value="taille" ${UI.archivesSort==='taille'?'selected':''}>Trier par taille</option></select>
         <div style="display:flex;gap:4px">
           <button class="btn btn-sm ${mode==='dossiers'?'btn-navy':''}" data-action="modeArchives" data-mode="dossiers" title="Vue par dossiers avec zones de dépôt">${I.folder} Dossiers</button>
           <button class="btn btn-sm ${mode==='liste'?'btn-navy':''}" data-action="modeArchives" data-mode="liste" title="Vue liste détaillée">${I.grid} Liste</button>
         </div>
         <button class="btn btn-sm" data-action="resetArchive">${I.refresh} Réinitialiser</button>
       </div>
-      <div id="archive-manager">${vueGestionnaireArchives()}</div>
+    </div>
+    <div class="card">
       <div id="tbl-archives"></div>
     </div>`;
 }
@@ -18703,7 +18847,10 @@ function archivesFiltrees(){
     const score=x=>norm(x.nom)===q?0:norm(x.nom).startsWith(q)?1:norm(x.nom).includes(q)?2:3;
     l.sort((a,b)=>score(a)-score(b)||String(b.date||'').localeCompare(String(a.date||'')));
   } else {
-    l.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    const tri=UI.archivesSortChoisi?UI.archivesSort:'date';
+    if(tri==='nom') l.sort((a,b)=>String(a.nom||'').localeCompare(String(b.nom||''),'fr'));
+    else if(tri==='taille') l.sort((a,b)=>(Number(b.taille)||0)-(Number(a.taille)||0));
+    else l.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
   }
   return l;
 }
@@ -18713,12 +18860,7 @@ function majFiltreArchive(champ,val){
   if(String(val||'').trim() && (champ==='q'||champ==='dossier'||champ==='sousDossier')) UI.vueArchivesMode='liste';
   majTableauArchives();
 }
-function filtrerSousDossier(dos,sous){
-  UI.filtres.archives.dossier=dos||'tous';
-  UI.filtres.archives.sousDossier=sous||'tous';
-  UI.filtres.archives.q=''; UI.page.archives=1; UI.vueArchivesMode='liste';
-  rendre();
-}
+function filtrerSousDossier(dos,sous){ archOuvrirModale(archGNorm([dos,sous].filter(Boolean).join('/'))); }
 let _tArch=null;
 function majFiltreArchiveDiffere(v){
   clearTimeout(_tArch);
@@ -18737,7 +18879,7 @@ function resetArchive(){
   } else { rendre(); toast('Filtres réinitialisés.','ok',1500); }
 }
 function majTableauArchives(){
-  const gm=document.getElementById('archive-manager'); if(gm) gm.innerHTML=vueGestionnaireArchives();
+  archMajModale();
   const box=document.getElementById('tbl-archives'); if(!box) return;
   if(UI.vueArchivesMode==='dossiers'){ box.innerHTML=vueDossiersArchives(); armerDepotsArchives(); return; }
   const f=UI.filtres.archives;
@@ -18845,10 +18987,10 @@ function vueDossiersArchives(){
           <button class="icon-btn" data-action="renommerDossier" data-dossier="${esc(nom)}" title="Renommer / modifier ce dossier">${I.edit}</button>
           <button class="icon-btn danger" data-action="supprimerDossier" data-dossier="${esc(nom)}" title="Supprimer ce dossier et son contenu">${I.trash}</button>
         </div>`:''}
-      </div>
-      <div class="folder-drop" data-dossier="${esc(nom)}" title="Déposer des fichiers dans ce dossier (glisser-déposer ou clic)">${I.upload}<span>Déposer / importer ici</span><input type="file" multiple hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.txt,.json"></div>
+      </div></div>
+      <div class="folder-drop" data-dossier="${esc(nom)}" title="Déposer des fichiers dans ce dossier (glisser-déposer ou clic)">${I.upload}<span>Déposer / importer ici</span><input type="file" multiple hidden></div>
       <div class="folder-actions">
-        <button class="btn btn-sm" data-action="ouvrirDossierArchive" data-dossier="${esc(nom)}">${I.eye} Consulter</button>
+        <button class="btn btn-sm" data-action="ouvrirDossierArchive" data-dossier="${esc(nom)}">${I.eye} Ouvrir</button>
         <button class="btn btn-sm btn-primary" data-action="archiveNouveauFichier" data-path="${esc(nom)}">${I.plus} Nouveau fichier</button>
         <button class="btn btn-sm" data-action="archiveBlocNoteDossier" data-path="${esc(nom)}">📝 Bloc-note</button>
         <button class="btn btn-sm" data-action="importerDossierArchive" data-dossier="${esc(nom)}">${I.plus} Fichiers</button>
@@ -18914,10 +19056,10 @@ async function supprimerDossiers(noms){
   if(btn){ btn.disabled=true; btn.textContent='Suppression en cours…'; }
   try{
     for(const a of docs){
-      try{ if(a.fichierId) await idbSupprimer('fichiers',a.fichierId); }catch(e){}
       try{ await idbSupprimer('archives',a.id); }catch(e){}
     }
     DB.archives=DB.archives.filter(a=>!cibles.includes(a.dossier||''));
+    for(const a of docs){ try{ await archiveLibererFichier(a); }catch(e){} }
     cibles.forEach(d=>archiveNotesRetirerDossier(d));
     DB.settings.dossiers=(DB.settings.dossiers||[]).filter(d=>!cibles.includes(d));
     await sauverParams();
@@ -18946,8 +19088,11 @@ function armerDepotsArchives(){
 }
 async function importerFichiersDossier(files,dossier,sousDossier){
   if(!files||!files.length) return;
-  const dos=(dossier||'').trim();
+  const dos=(dossier||'').trim()||ARCH_NON_CLASSES;
   const sous=(sousDossier||'').trim();
+  const trop=[]; files=[...files].filter(f=>{ if(f.size>ARCH_MAX_FICHIER){ trop.push(f.name+' ('+fmtTaille(f.size)+')'); return false; } return true; });
+  if(trop.length) toast('Fichier trop volumineux (maximum '+Math.round(ARCH_MAX_FICHIER/1048576)+' Mo accepté par le stockage) — non importé : '+trop.slice(0,4).join(', ')+(trop.length>4?' … (+'+(trop.length-4)+')':''),'err',12000);
+  if(!files.length) return;
   toast('Dépôt de '+files.length+' fichier(s) dans « '+(dos||'Sans dossier')+' »…','warn',3000);
   let ok=0,err=0,detectes=0;
   try{
@@ -18956,7 +19101,7 @@ async function importerFichiersDossier(files,dossier,sousDossier){
   }catch(e){}
   for(const file of files){
     try{
-      const texte=await extraireTexte(file);
+      let texte=''; try{ texte=await extraireTexte(file); }catch(eT){ texte=''; }
       const fr=await stockerFichier(file,{texte});
       const rec={id:uid('ar_'),nom:file.name,categorie:'autre',dossier:dos,sousDossier:sous,courrierNumero:'',date:aujourdhui(),description:'',
         mime:fr.mime,taille:fr.taille,fichierId:fr.id,texte:(texte||'').slice(0,200000),analyse:fr.analyse,quantite:1,
@@ -19008,13 +19153,7 @@ async function importerDossierComplet(files,dossierCible){
   }
   toast(total+' fichier(s) importé(s) avec leur arborescence.','ok',5000);
 }
-function ouvrirDossierArchive(dos){
-  UI.vueArchivesMode='liste';
-  UI.archivesPath=archGNorm(dos||'');
-  UI.filtres.archives={q:'',cat:'tous',dossier:dos?dos:'__none'};
-  UI.page.archives=1;
-  rendre();
-}
+function ouvrirDossierArchive(dos){ archOuvrirModale(dos||''); }
 function gererStockArchive(id){
   const a=DB.archives.find(x=>x.id===id); if(!a) return;
   const qte=Number(a.quantite)||0;
@@ -19128,7 +19267,7 @@ function ouvrirUpload(cat,dossier){
         <div class="field"><label>&nbsp;</label><span class="hint">La quantité pourra être modifiée ensuite par des dépôts et retraits.</span></div>
         <div class="field full"><label>Description</label><input type="text" name="description" placeholder="Description facultative…"></div>
         <div class="field full"><label>Fichiers <span class="req">*</span></label>
-          <label class="file-drop">${I.upload}<div><strong>Choisir un ou plusieurs fichiers</strong><span>PDF, Word (.doc/.docx), Excel (.xls/.xlsx), images, texte.</span></div><input type="file" name="fichiers" multiple required accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.txt,.json"></label>
+          <label class="file-drop">${I.upload}<div><strong>Choisir un ou plusieurs fichiers</strong><span>Tous les types : PDF, Word, Excel (xlsx, xlsm), PowerPoint, APK, ZIP, images, audio, vidéo, texte…</span></div><input type="file" name="fichiers" multiple required></label>
           <div id="pjName"></div></div>
       </div>
       <div class="form-actions"><button type="button" class="btn" data-close="1">Annuler</button><button class="btn btn-primary" type="submit">${I.save} Importer les documents</button></div>
@@ -19156,9 +19295,10 @@ async function envoyerUpload(e){
   let ok=0, err=0;
   for(const file of files){
     try{
-      const texte=await extraireTexte(file);
+      if(file.size>ARCH_MAX_FICHIER){ toast('« '+file.name+' » dépasse '+Math.round(ARCH_MAX_FICHIER/1048576)+' Mo (limite du stockage) : fichier non importé.','err',9000); err++; continue; }
+      let texte=''; try{ texte=await extraireTexte(file); }catch(eT){ texte=''; }
       const fr=await stockerFichier(file,{texte});
-      const rec={id:uid('ar_'),nom:file.name,categorie:cat,dossier,courrierNumero:num,date,description:desc,
+      const rec={id:uid('ar_'),nom:file.name,categorie:cat,dossier:dossier||ARCH_NON_CLASSES,courrierNumero:num,date,description:desc,
         mime:fr.mime,taille:fr.taille,fichierId:fr.id,texte:(texte||'').slice(0,200000),quantite:qteInit,
         mouvements:qteInit?[{id:uid('m_'),date:maintenant(),type:'entree',qte:qteInit,motif:'Import initial'}]:[],creeLe:maintenant()};
       await enregistrer('archives',rec);
@@ -19225,7 +19365,7 @@ async function enregistrerArchive(e,id){
   a.majLe=maintenant();
   if(a.dossier && !(DB.settings.dossiers||[]).includes(a.dossier)){ DB.settings.dossiers=[...(DB.settings.dossiers||[]),a.dossier]; await sauverParams(); }
   try{
-    const fr=await idbLire('fichiers',a.fichierId);
+    const fr=a.ref?null:await idbLire('fichiers',a.fichierId);
     if(fr){ fr.nom=nom; await idbEcrire('fichiers',fr); }
     await enregistrer('archives',a);
     await journaliser('Modification','archives',a.nom,'Document modifié : '+a.nom);
@@ -19237,9 +19377,9 @@ async function supprimerArchive(id){
   const a=DB.archives.find(x=>x.id===id); if(!a) return;
   if(!await confirmer(`Supprimer définitivement le document <strong>${esc(a.nom)}</strong> ?<br><br><span class="muted">Le fichier sera retiré du stockage cloud. Cette action est irréversible.</span>`,{titre:'Supprimer le document',ok:'Supprimer'})) return;
   try{
-    if(a.fichierId){ try{ await idbSupprimer('fichiers',a.fichierId); }catch(e){} }
     await idbSupprimer('archives',id);
     DB.archives=DB.archives.filter(x=>x.id!==id);
+    await archiveLibererFichier(a);
     await journaliser('Suppression','archives',a.nom,'Document supprimé : '+a.nom);
     rendre(); toast('Document supprimé.');
   }catch(e){ toast('Suppression impossible : '+e.message,'err'); }
@@ -30197,6 +30337,7 @@ const ACTIONS={
   archiveFocusRecherche:()=>archiveFocusRecherche(),
   archiveCorbeille:()=>archiveCorbeille(),
   archiveAllerChemin:(id,el)=>archiveAllerChemin(el.dataset.path),
+  archiveOuvrirOrigine:(id,el)=>archiveOuvrirOrigine(el.dataset.id),
   archiveRenommerDossierGestion:(id,el)=>archiveRenommerDossierGestion(el.dataset.path),
   archiveSupprimerDossierGestion:(id,el)=>archiveSupprimerDossierGestion(el.dataset.path),
   archiveRenommerFichierGestion:(id,el)=>archiveRenommerFichierGestion(el.dataset.id),
@@ -30476,6 +30617,7 @@ async function demarrerApplication(user){
   majChrome();
   rendre();
   afficherUtilisateur(user);
+  archivesPlanifierSync(2500);
   cloudHydraterContenusIA().catch(e=>console.warn('Chargement textes IA :',e));
   demarrerHorloge();
   afficherUsage();
